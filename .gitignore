@@ -19,3 +19,4 @@ kubeconfig*
 !**/secrets*.example.yaml
 .aws/
 credentials
+dist/

@@ -25,3 +25,11 @@ Two levels.
 - Retries are safe at every layer, which is what lets us add bounded retries elsewhere.
 - Two tables to operate and test. Both have TTLs.
 - The idempotency record stores the response. Responses must not contain card data (see ADR 0007).
+
+## Phase 2 implementation notes
+- Request-level idempotency is implemented in `services/adapter/adapter/idempotency.py` and tested against emulated DynamoDB, including 12 concurrent duplicates (exactly one runs) and a concurrent lease takeover (exactly one wins).
+- The record carries an owner token. Completion and release are conditional on that token, so a Lambda that outlived its lease cannot overwrite the new owner's result (fencing).
+- Only successful (200) responses are stored. A failed attempt releases the key so the client can retry with the same key.
+- A read timeout is not retried by the adapter, because the agent may already have started. The retry is safe only because side effects have their own effect keys (effect-level idempotency, Phase 1).
+- Bug found by the emulator: `response` is a DynamoDB reserved word. Attributes are named `resp_body` and `resp_status`.
+- Known gap: the response is cached after the agent finishes. If the Lambda dies after the runtime replied but before the write, the retry re-runs the turn. Side effects stay safe through effect keys, but the user may see a different wording.

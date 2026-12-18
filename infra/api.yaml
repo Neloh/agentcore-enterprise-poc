@@ -1,0 +1,264 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Wayfarer v2 - API front door: API Gateway (Cognito JWT auth, request validation,
+  throttling) -> adapter Lambda -> AgentCore Runtime, plus the DynamoDB idempotency table.
+  The agent runtime itself is created by the deploy script, not by this stack.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: wayfarer
+    AllowedPattern: "^[a-z][a-z0-9-]{2,30}$"
+  RuntimeArn:
+    Type: String
+    Description: ARN of the wayfarer AgentCore runtime the adapter may invoke (nothing else).
+    AllowedPattern: "^arn:aws:bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:runtime/[A-Za-z0-9_-]+$"
+  RuntimeQualifier:
+    Type: String
+    Default: live
+    AllowedValues: [live, staging]
+  CodeBucket:
+    Type: String
+    Description: S3 bucket holding the adapter zip (see scripts/package_adapter.sh).
+  CodeKey:
+    Type: String
+  ThrottleRate:
+    Type: Number
+    Default: 10
+    Description: Steady requests per second for the stage.
+  ThrottleBurst:
+    Type: Number
+    Default: 20
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    Description: Reserved Lambda concurrency. 0 means none. Set it to cap how much load reaches the runtime.
+
+Conditions:
+  HasReserved: !Not [!Equals [!Ref ReservedConcurrency, 0]]
+
+Resources:
+  # ------------------------------------------------------------------ idempotency table
+  IdempotencyTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${ProjectName}-idempotency"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: false # records live 24h and can be recreated by a client retry
+
+  # ------------------------------------------------------------------ identity
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${ProjectName}-users"
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+      MfaConfiguration: OPTIONAL
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      TokenValidityUnits: { AccessToken: minutes, IdToken: minutes, RefreshToken: days }
+      RefreshTokenValidity: 7
+
+  # ------------------------------------------------------------------ adapter Lambda
+  AdapterLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${ProjectName}-adapter"
+      RetentionInDays: 30
+
+  AdapterRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: adapter
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Logs
+                Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt AdapterLogGroup.Arn
+              - Sid: IdempotencyTableOnly
+                Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+                Resource: !GetAtt IdempotencyTable.Arn
+              - Sid: InvokeThisRuntimeOnly
+                Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource:
+                  - !Ref RuntimeArn
+                  - !Sub "${RuntimeArn}/runtime-endpoint/*"
+
+  AdapterFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: AdapterLogGroup
+    Properties:
+      FunctionName: !Sub "${ProjectName}-adapter"
+      Runtime: python3.12
+      Architectures: [arm64]
+      Handler: adapter.handler.lambda_handler
+      Timeout: 28 # API Gateway REST integrations time out at 29 seconds by default
+      MemorySize: 256
+      Role: !GetAtt AdapterRole.Arn
+      ReservedConcurrentExecutions: !If [HasReserved, !Ref ReservedConcurrency, !Ref "AWS::NoValue"]
+      Code:
+        S3Bucket: !Ref CodeBucket
+        S3Key: !Ref CodeKey
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref IdempotencyTable
+          RUNTIME_ARN: !Ref RuntimeArn
+          RUNTIME_QUALIFIER: !Ref RuntimeQualifier
+
+  AdapterInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AdapterFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*"
+
+  # ------------------------------------------------------------------ API Gateway
+  Api:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name: !Sub "${ProjectName}-api"
+      EndpointConfiguration: { Types: [REGIONAL] }
+
+  Authorizer:
+    Type: AWS::ApiGateway::Authorizer
+    Properties:
+      RestApiId: !Ref Api
+      Name: cognito
+      Type: COGNITO_USER_POOLS
+      IdentitySource: method.request.header.Authorization
+      ProviderARNs: [!GetAtt UserPool.Arn]
+
+  RequestValidator:
+    Type: AWS::ApiGateway::RequestValidator
+    Properties:
+      RestApiId: !Ref Api
+      Name: body-and-params
+      ValidateRequestBody: true
+      ValidateRequestParameters: true
+
+  ChatModel:
+    Type: AWS::ApiGateway::Model
+    Properties:
+      RestApiId: !Ref Api
+      Name: ChatRequest
+      ContentType: application/json
+      Schema:
+        $schema: "http://json-schema.org/draft-04/schema#"
+        type: object
+        required: [message]
+        properties:
+          message: { type: string, minLength: 1, maxLength: 4000 }
+          session_id: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" }
+
+  V1:
+    Type: AWS::ApiGateway::Resource
+    Properties: { RestApiId: !Ref Api, ParentId: !GetAtt Api.RootResourceId, PathPart: v1 }
+
+  ChatResource:
+    Type: AWS::ApiGateway::Resource
+    Properties: { RestApiId: !Ref Api, ParentId: !Ref V1, PathPart: chat }
+
+  HealthResource:
+    Type: AWS::ApiGateway::Resource
+    Properties: { RestApiId: !Ref Api, ParentId: !Ref V1, PathPart: health }
+
+  ChatMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !Ref ChatResource
+      HttpMethod: POST
+      AuthorizationType: COGNITO_USER_POOLS
+      AuthorizerId: !Ref Authorizer
+      RequestValidatorId: !Ref RequestValidator
+      RequestParameters:
+        method.request.header.Idempotency-Key: true
+      RequestModels:
+        application/json: !Ref ChatModel
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AdapterFunction.Arn}/invocations"
+
+  HealthMethod:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !Ref HealthResource
+      HttpMethod: GET
+      AuthorizationType: NONE # liveness only. It does not touch the runtime or the table.
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AdapterFunction.Arn}/invocations"
+
+  Deployment:
+    Type: AWS::ApiGateway::Deployment
+    DependsOn: [ChatMethod, HealthMethod]
+    Properties:
+      RestApiId: !Ref Api
+      Description: !Sub "${ProjectName} v1 routes"
+
+  Stage:
+    Type: AWS::ApiGateway::Stage
+    Properties:
+      RestApiId: !Ref Api
+      DeploymentId: !Ref Deployment
+      StageName: v1
+      TracingEnabled: true
+      MethodSettings:
+        - ResourcePath: "/*"
+          HttpMethod: "*"
+          ThrottlingRateLimit: !Ref ThrottleRate
+          ThrottlingBurstLimit: !Ref ThrottleBurst
+          MetricsEnabled: true
+
+Outputs:
+  ApiUrl:
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/v1"
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  IdempotencyTableName:
+    Value: !Ref IdempotencyTable

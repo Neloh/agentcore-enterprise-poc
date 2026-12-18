@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services" / "agent"))
 sys.path.insert(0, str(ROOT / "services" / "mcp_tools"))
 sys.path.insert(0, str(ROOT / "services" / "wayfarer"))
+sys.path.insert(0, str(ROOT / "services" / "adapter"))
 sys.path.insert(0, str(ROOT / "deploy"))
 sys.path.insert(0, str(ROOT / "evals"))
 
