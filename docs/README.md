@@ -30,7 +30,7 @@ assumptions that must be confirmed in a lab account before they appear in any ar
 
 ## Build order
 
-Progress: phases 0 to 3 done offline (Memory verified in the lab). Phase 4 in progress: guardrail deployed to the lab and verified (42/42 cases). Cedar policies and payment adapters next.
+Progress: phases 0 to 3 done offline (Memory verified in the lab). Phase 4: guardrail deployed and verified (42/42). Phase 5: ArgoCD on local kind tracking branch v2, release and rollback loop verified in dry-run. Cedar, payment adapters, telemetry wiring and Slack next.
 
 0. Design docs (this folder)
 1. Supervisor and specialist agents, offline against the stub model
