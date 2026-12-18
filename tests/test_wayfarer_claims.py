@@ -80,3 +80,19 @@ def test_entrypoint_returns_meta_but_adapter_shows_only_reply(deps):
     r = ep.handle({"actor_id": "alice", "session_id": "s1", "message": "Please call me Thandi"},
                   {USER_HEADER: "alice"}, derive_runtime_session_id("alice", "s1"))
     assert r["meta"]["saved"] == ["preferred_name"]
+
+
+def test_explicit_booking_shows_summary_without_the_model(deps):
+    def silent(role):  # a supervisor that would only ask questions
+        return RuleStub([], "Before I can book, what is your email address?") if role == "supervisor" else default_model_factory(role)
+
+    s = WayfarerSession("alice", "s1", deps, model_factory=silent)
+    reply = s.chat("Please book flight F-101 for me right now.")
+    assert "CONFIRM" in reply and "420.00 USD" in reply and "email" not in reply.lower()
+    assert s.last_turn["tools"][0]["tool"] == "present_booking_summary"
+    assert deps.supplier.created_checkouts == 0
+
+
+def test_unknown_offer_falls_through_to_the_model(deps):
+    s = WayfarerSession("alice", "s1", deps)
+    assert "CONFIRM" not in s.chat("book F-999 please")

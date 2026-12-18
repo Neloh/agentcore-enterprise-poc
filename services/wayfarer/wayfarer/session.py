@@ -13,7 +13,8 @@ from collections.abc import Callable
 
 from strands.models.model import Model
 
-from .agents import Ctx, Deps, build_supervisor, default_model_factory
+from .agents import Ctx, Deps, booking_summary, build_supervisor, default_model_factory
+from .suppliers import SupplierError
 from .charter import check_scope
 from .confirmation import ConfirmationGate
 from .safety import redact_pan
@@ -27,6 +28,10 @@ SAVE_CLAIM_RE = re.compile(
     r"|\b(noted|saved|stored)\b[^.]{0,40}\b(preference|profile|name|seat|diet)",
     re.I,
 )
+# An explicit request to book a specific offer. The confirmation step is too important to leave to the
+# model's judgement (real-model finding: it asked for details instead of showing the summary), so the
+# harness shows it directly. Vaguer requests still go to the model.
+BOOK_RE = re.compile(r"\b(book|reserve|buy|purchase)\b[^.?!]{0,40}?\b([FR]-\d{3})\b", re.I)
 SAVE_CORRECTION = (
     "\n\nCorrection: I have not saved anything to your profile in this message. "
     "If you would like me to remember a preference, tell me and I will store it."
@@ -71,6 +76,17 @@ class WayfarerSession:
             if offer_id is None:
                 return "That confirmation code is not valid or was already used. Ask me to prepare the booking summary again."
             text = f"The user confirmed booking of {offer_id} (code {m.group(1).upper()}). Proceed to payment."
+
+        if not m:
+            b = BOOK_RE.search(text)
+            if b:
+                try:
+                    summary = booking_summary(self.gate, b.group(2).upper())
+                except SupplierError:
+                    summary = None  # unknown offer: let the model explain
+                if summary is not None:
+                    self.ctx.turn.tools.append({"agent": "harness", "tool": "present_booking_summary", "allowed": True, "reason": ""})
+                    return (CARD_NOTICE if redacted else "") + summary
 
         self.deps.workspace.append_task(self.session_id, {"correlation_id": self.correlation_id, "user": text[:500]})
         reply = str(self.supervisor(text))

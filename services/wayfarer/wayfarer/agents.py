@@ -193,19 +193,24 @@ def itinerary_tools(ctx: Ctx):
     return [compare_offers, read_notes, query_knowledge, _note_tool(ctx, "itinerary")]
 
 
+def booking_summary(gate: ConfirmationGate, offer_id: str) -> str:
+    """The confirmation step, shared by the payments tool and the harness. Raises SupplierError."""
+    s = gate.request(offer_id)
+    return (
+        f"Booking summary: {s['title']} ({s['offer_id']}), {s['price']:.2f} {s['currency']}. "
+        f"Cancellation: {s['cancellation']} "
+        f"To proceed, reply CONFIRM {s['code']}. Nothing is charged until you do."
+    )
+
+
 def payments_tools(ctx: Ctx):
     @tool
     def present_booking_summary(offer_id: str) -> str:
         """Prepare the booking summary the user must confirm. Shows price and cancellation terms."""
         try:
-            s = ctx.gate.request(offer_id)
+            return booking_summary(ctx.gate, offer_id)
         except SupplierError as e:
             return str(e)
-        return (
-            f"Booking summary: {s['title']} ({s['offer_id']}), {s['price']:.2f} {s['currency']}. "
-            f"Cancellation: {s['cancellation']} "
-            f"To proceed, reply CONFIRM {s['code']}. Nothing is charged until you do."
-        )
 
     @tool
     def create_checkout(offer_id: str) -> str:
