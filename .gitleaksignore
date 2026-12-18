@@ -1,0 +1,6 @@
+# Reviewed false positives. Each line is one exact finding, not a pattern.
+# tests/test_adapter_handler.py: Idempotency-Key header test values (key-12345678, key-87654321), not credentials.
+271ccd54e8d57113bd18eb0f66bc9727307e4b2e:tests/test_adapter_handler.py:generic-api-key:56
+271ccd54e8d57113bd18eb0f66bc9727307e4b2e:tests/test_adapter_handler.py:generic-api-key:183
+tests/test_adapter_handler.py:generic-api-key:56
+tests/test_adapter_handler.py:generic-api-key:183
