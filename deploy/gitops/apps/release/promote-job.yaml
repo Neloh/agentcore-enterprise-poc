@@ -1,0 +1,28 @@
+# Runs after every sync of this app. The ConfigMap name carries a content hash (kustomize), so a
+# commit that changes releases.json produces a new ConfigMap and a new job run.
+# DRY_RUN stays "true" until the wayfarer runtime exists and short-lived credentials are wired (ADR 0013).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: promote
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: promote
+          image: python:3.12-slim
+          command: ["python", "/release/promote.py"]
+          env:
+            - { name: DRY_RUN, value: "true" }
+            - { name: RELEASES_FILE, value: /release/releases.json }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: release, mountPath: /release, readOnly: true }]
+      volumes: [{ name: release, configMap: { name: release } }]

@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: wayfarer-release
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Neloh/agentcore-enterprise-poc.git
+    targetRevision: v2
+    path: deploy/gitops/apps/release
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: wayfarer-release
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

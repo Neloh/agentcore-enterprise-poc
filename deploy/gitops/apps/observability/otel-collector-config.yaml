@@ -1,0 +1,22 @@
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }   # in-cluster only; the Service is ClusterIP and nothing is published
+      http: { endpoint: 0.0.0.0:4318 }
+processors:
+  batch: {}
+  # Never let user identifiers become metric labels (cardinality and privacy, ADR 0004).
+  attributes/strip-ids:
+    actions:
+      - { key: enduser.id, action: delete }
+      - { key: wayfarer.actor, action: delete }
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls: { insecure: true }   # in-cluster hop between two ClusterIP services
+  prometheus:
+    endpoint: 0.0.0.0:8889
+service:
+  pipelines:
+    traces: { receivers: [otlp], processors: [batch], exporters: [otlp/jaeger] }
+    metrics: { receivers: [otlp], processors: [attributes/strip-ids, batch], exporters: [prometheus] }
