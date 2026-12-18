@@ -30,7 +30,7 @@ assumptions that must be confirmed in a lab account before they appear in any ar
 
 ## Build order
 
-Progress: phase 0 done, phase 1 done (offline, scripted stub model), phase 2 done (adapter, idempotency, API template; not deployed).
+Progress: phase 0 done, phase 1 done (offline, scripted stub model), phase 2 done (adapter, idempotency, API template; not deployed), phase 3 in progress (knowledge graph done, Memory verified in lab, memory store and runtime entrypoint next).
 
 0. Design docs (this folder)
 1. Supervisor and specialist agents, offline against the stub model

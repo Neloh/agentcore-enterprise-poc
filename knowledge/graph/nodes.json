@@ -1,0 +1,14 @@
+[
+  {"id": "dest-mauritius", "type": "destination", "title": "Mauritius", "text": "Island destination in the Indian Ocean. Warm lagoons and calm beaches. Peak season is December to February. Direct flights from Durban and Cape Town.", "source": "destinations/mauritius.md"},
+  {"id": "dest-zanzibar", "type": "destination", "title": "Zanzibar", "text": "Island destination off the Tanzanian coast. White-sand beaches, historic Stone Town. Best months are June to October. Flights from Durban connect through one stop.", "source": "destinations/zanzibar.md"},
+  {"id": "dest-cancun", "type": "destination", "title": "Cancun", "text": "Beach destination in Mexico with large all-inclusive resorts. Long flight from South Africa.", "source": "destinations/cancun.md"},
+  {"id": "apt-dur", "type": "airport", "title": "Durban King Shaka airport", "text": "Departure airport serving Durban and the KwaZulu-Natal coast.", "source": "airports/dur.md"},
+  {"id": "apt-mru", "type": "airport", "title": "Mauritius airport", "text": "Arrival airport for Mauritius, about 45 minutes from the resort coast.", "source": "airports/mru.md"},
+  {"id": "res-r201", "type": "resort", "offer_id": "R-201", "title": "Beachfront resort, Mauritius", "text": "Beachfront resort with a kids club, shallow lagoon and a vegetarian menu every day. Seven-night packages.", "source": "resorts/r-201.md"},
+  {"id": "res-r202", "type": "resort", "offer_id": "R-202", "title": "Garden resort, Zanzibar", "text": "Quiet garden resort, adults-focused, no kids club. Vegetarian dishes on request with 24 hours notice.", "source": "resorts/r-202.md"},
+  {"id": "res-r203", "type": "resort", "offer_id": "R-203", "title": "All-inclusive resort, Cancun", "text": "Large all-inclusive resort with a water park and a kids club. Several vegetarian options at every buffet.", "source": "resorts/r-203.md"},
+  {"id": "feat-kids", "type": "feature", "title": "Child friendly", "text": "Resorts with a kids club, shallow swimming areas and family rooms suit families with young children.", "source": "features/child-friendly.md"},
+  {"id": "feat-veg", "type": "feature", "title": "Vegetarian friendly", "text": "Resorts that serve vegetarian meals as a standard option, not only on request.", "source": "features/vegetarian-friendly.md"},
+  {"id": "pol-cancel", "type": "policy", "title": "Cancellation and change policy", "text": "Cancellation terms are shown on every offer. Changes and refunds follow the terms of the specific offer. A person from support can review exceptions.", "source": "policies/cancellation.md"},
+  {"id": "pol-child", "type": "policy", "title": "Travelling with children", "text": "Children under two travel on an adult's lap on most flights and need an infant ticket. Always confirm the traveller names and ages before booking.", "source": "policies/children.md"}
+]

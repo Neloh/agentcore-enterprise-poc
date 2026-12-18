@@ -1,0 +1,15 @@
+[
+  {"from": "res-r201", "to": "dest-mauritius", "rel": "LOCATED_IN"},
+  {"from": "res-r202", "to": "dest-zanzibar", "rel": "LOCATED_IN"},
+  {"from": "res-r203", "to": "dest-cancun", "rel": "LOCATED_IN"},
+  {"from": "res-r201", "to": "feat-kids", "rel": "HAS_FEATURE"},
+  {"from": "res-r203", "to": "feat-kids", "rel": "HAS_FEATURE"},
+  {"from": "res-r201", "to": "feat-veg", "rel": "HAS_FEATURE"},
+  {"from": "res-r203", "to": "feat-veg", "rel": "HAS_FEATURE"},
+  {"from": "dest-mauritius", "to": "apt-mru", "rel": "SERVED_BY"},
+  {"from": "apt-dur", "to": "dest-mauritius", "rel": "DIRECT_FLIGHT_TO"},
+  {"from": "feat-kids", "to": "pol-child", "rel": "SEE_POLICY"},
+  {"from": "res-r201", "to": "pol-cancel", "rel": "SEE_POLICY"},
+  {"from": "res-r202", "to": "pol-cancel", "rel": "SEE_POLICY"},
+  {"from": "res-r203", "to": "pol-cancel", "rel": "SEE_POLICY"}
+]

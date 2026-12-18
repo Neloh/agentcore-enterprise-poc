@@ -16,7 +16,7 @@ ROLE_TOOLS: dict[str, set[str]] = {
     "supervisor": SUPERVISOR_TOOLS,
     "profile": {"get_profile", "remember_preference"},
     "search": {"search_flights", "search_resorts", "write_note"},
-    "itinerary": {"compare_offers", "write_note", "read_notes"},
+    "itinerary": {"compare_offers", "write_note", "read_notes", "query_knowledge"},
     "payments": {"present_booking_summary", "create_checkout", "get_checkout_status", "confirm_booking"},
     "care": {"notify_support"},
 }
