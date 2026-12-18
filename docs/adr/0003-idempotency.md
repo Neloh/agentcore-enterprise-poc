@@ -33,3 +33,8 @@ Two levels.
 - A read timeout is not retried by the adapter, because the agent may already have started. The retry is safe only because side effects have their own effect keys (effect-level idempotency, Phase 1).
 - Bug found by the emulator: `response` is a DynamoDB reserved word. Attributes are named `resp_body` and `resp_status`.
 - Known gap: the response is cached after the agent finishes. If the Lambda dies after the runtime replied but before the write, the retry re-runs the turn. Side effects stay safe through effect keys, but the user may see a different wording.
+
+## Correction: what the concurrency tests prove (Phase 3)
+The Phase 2 claim that "12 concurrent duplicates run exactly once" was weaker than stated. The DynamoDB emulator (`moto` 5.2.7) has no locking, so a conditional check and its write can interleave between threads. The takeover test failed 2 times in 15 repeated runs, and an instrumented run showed two conditional updates both succeeding, which real DynamoDB does not allow.
+- Fix: the test client now serialises each call, which models DynamoDB's guarantee that a conditional write on one item is atomic. With that, the concurrency tests passed 25 of 25 repeated runs.
+- What this proves: the algorithm is correct if conditional writes are atomic. It does not prove anything about real DynamoDB under load. To verify: a concurrency test against the real table in the lab before the article states it.

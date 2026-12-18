@@ -9,6 +9,25 @@ from adapter.idempotency import IdempotencyStore, Outcome
 TABLE = "idem"
 
 
+class AtomicClient:
+    """moto has no locking, so a conditional check and its write can interleave across threads.
+    Real DynamoDB makes each single-item conditional write atomic. Serialising calls models that
+    guarantee, so the concurrency tests check our algorithm, not moto's thread safety."""
+
+    def __init__(self, client):
+        self._c = client
+        self._lock = threading.Lock()
+
+    def __getattr__(self, name):
+        fn = getattr(self._c, name)
+
+        def call(*a, **kw):
+            with self._lock:
+                return fn(*a, **kw)
+
+        return call
+
+
 class Clock:
     def __init__(self):
         self.t = 1_000_000.0
@@ -29,7 +48,7 @@ def ddb(monkeypatch):
             AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
             BillingMode="PAY_PER_REQUEST",
         )
-        yield c
+        yield AtomicClient(c)
 
 
 @pytest.fixture
