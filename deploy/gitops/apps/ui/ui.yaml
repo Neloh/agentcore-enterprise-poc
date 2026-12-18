@@ -9,6 +9,9 @@ spec:
   template:
     metadata: { labels: { app: wayfarer-ui } }
     spec:
+      # Kubernetes would otherwise inject WAYFARER_UI_PORT=tcp://<ip>:8765 for the Service of the same
+      # name, which overrides the app's own WAYFARER_UI_PORT setting. Found when the pod crash-looped.
+      enableServiceLinks: false
       securityContext: { runAsNonRoot: true, runAsUser: 1000 }
       containers:
         - name: ui
@@ -18,6 +21,7 @@ spec:
           env:
             - { name: WAYFARER_UI_BIND, value: "0.0.0.0" }   # pod-internal; Service is ClusterIP, nothing published
             - { name: WAYFARER_UI_IN_CLUSTER, value: "true" }
+            - { name: WAYFARER_UI_PORT, value: "8765" }
             - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.wayfarer-observability.svc:4318" }
             - { name: OTEL_SERVICE_NAME, value: wayfarer-ui }
             - { name: OTEL_SEMCONV_STABILITY_OPT_IN, value: "gen_ai_unredacted_attributes=" }  # redact message content on spans
