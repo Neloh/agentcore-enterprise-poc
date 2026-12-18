@@ -30,7 +30,7 @@ Confirmed:
 - Long-term records are deleted separately: `delete-memory-record` removed one, and `batch-delete-memory-records` removed the remaining five (5 succeeded, 0 failed) while Bob's four records were untouched.
 
 Not confirmed, do not claim:
-- Listing with a prefix namespace (`/users/`, `/users/alice`, `/users/alice/`) returned nothing. Only the exact namespace returned records. We therefore cannot assume a prefix query spans a user's strategies, and a per-user listing must query each strategy namespace. I did not test whether `retrieve-memory-records` behaves the same with a prefix beyond the `/users/` case, which returned nothing.
+- Prefix listing. I passed `/users/`, `/users/alice` and `/users/alice/` as the `namespace` parameter and got nothing back, so `namespace` is an exact match. `ListMemoryRecords` also has a separate `namespacePath` parameter that I did NOT test, and it may be the prefix form. This claim was worded too broadly before. Until `namespacePath` is tested, per-user listing queries each strategy namespace in turn, which works and is what the code does.
 - Whether IAM can restrict a role to one namespace. Isolation therefore rests on the harness building the namespace from the verified actor (as designed) and is not enforced by the service.
 - Behaviour under load, extraction latency beyond one small conversation, and cost.
 
@@ -39,3 +39,12 @@ Consequences for the design:
 - `GET /v1/memory` lists records per strategy namespace.
 - The memory store must never accept a namespace or actor from the model.
 - The memory event expiry (7 days here) only governs raw events. Long-term records persist until we delete them, so the retention rule must be stated to users.
+
+## Implementation (Phase 3)
+- `agentcore_memory.py` builds namespaces only from a validated actor ID (letters, digits, dash, underscore; no `/`), so an actor like `bob/facts` is rejected.
+- `remember` writes an event with a client token derived from the fact, so a retry does not duplicate it. The strategies extract records asynchronously, so a fact is not readable the instant it is stored.
+- `get_profile` returns the extracted records as `fact_1`, `fact_2`, and so on. It is free text, unlike the in-memory store's keyed fields.
+- `delete_all` deletes events, then every record in both strategy namespaces in batches of 100, then re-lists and reports what remains. `verify_forgotten` must be run again after a delay, because extraction that was in flight can create records after the delete. A test simulates that.
+- `delete_record` refuses a record ID that is not in the actor's own namespaces.
+- Tested against a fake that checks every call against the real botocore API model. That caught wrong ID lengths. The fake is built from the lab observations, so it proves our logic and parameter shapes, not that the service behaves the same way at scale.
+- Not built: the adapter routes `GET /v1/memory` and `DELETE /v1/memory`. The runtime already supports `memory_list` and `memory_forget` operations for them. A scheduled `verify_forgotten` follow-up is also not built.

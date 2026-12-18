@@ -34,3 +34,6 @@ correlation ID, resolves the user's runtime session ID, and invokes the runtime 
 - Not done: API Gateway access logs, because they need an account-level CloudWatch role setting that changes the whole account. Stage metrics and Lambda structured logs are on. WAF is not attached.
 - Cognito: admin-created users only, MFA optional, SRP flow. Sign-up and federation are out of scope for v2.
 - To verify in the lab: the IAM resource ARN form for `InvokeAgentRuntime` (the runtime ARN and `runtime-endpoint/*` are both allowed, v1 scoped by `runtime/<name>-*`), and the exact error codes the service returns for throttling and transient faults (the mapping in `runtime.py` uses the common names).
+
+## Correction after reading the API reference (Phase 3)
+Sending the user ID (`runtimeUserId`, header `X-Amzn-Bedrock-AgentCore-Runtime-User-Id`) requires permission for both `bedrock-agentcore:InvokeAgentRuntime` and `bedrock-agentcore:InvokeAgentRuntimeForUser`. The Phase 2 template granted only the first, so the call would have been denied. `infra/api.yaml` now grants both. Not yet exercised against the real service.

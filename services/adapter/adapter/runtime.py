@@ -76,6 +76,8 @@ class AgentCoreRuntimeClient:
             raise RuntimeRejected("response too large")
         try:
             data = json.loads(raw)
+            if isinstance(data, dict) and "error" in data:
+                raise RuntimeRejected(str((data["error"] or {}).get("code", "runtime_error")))
             reply = data["reply"] if isinstance(data, dict) else str(data)
         except (ValueError, KeyError):
             reply = raw.decode("utf-8", "replace")
