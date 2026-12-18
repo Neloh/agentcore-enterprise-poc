@@ -8,3 +8,7 @@ configMapGenerator:
     files: [prometheus.yml]
   - name: grafana-datasources
     files: [datasources.yaml=grafana-datasources.yaml]
+  - name: grafana-dashboard-provider
+    files: [dashboards.yaml=grafana-dashboards.yaml]
+  - name: grafana-dashboard-wayfarer
+    files: [wayfarer.json=dashboard-wayfarer.json]

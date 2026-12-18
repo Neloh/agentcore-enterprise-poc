@@ -25,9 +25,13 @@ spec:
           volumeMounts:
             - { name: datasources, mountPath: /etc/grafana/provisioning/datasources }
             - { name: admin, mountPath: /secrets, readOnly: true }
+            - { name: dashboard-provider, mountPath: /etc/grafana/provisioning/dashboards }
+            - { name: dashboards, mountPath: /var/lib/grafana/dashboards }
       volumes:
         - { name: datasources, configMap: { name: grafana-datasources } }
         - { name: admin, secret: { secretName: grafana-admin } }
+        - { name: dashboard-provider, configMap: { name: grafana-dashboard-provider } }
+        - { name: dashboards, configMap: { name: grafana-dashboard-wayfarer } }
 ---
 apiVersion: v1
 kind: Service
