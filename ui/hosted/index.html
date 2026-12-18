@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wayfarer</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header>
+    <div class="brand">Wayfarer <span class="tag" id="env"></span></div>
+    <div class="who"><span id="who"></span> <button id="signout" hidden>Sign out</button></div>
+  </header>
+  <main>
+    <section id="signedout" class="card" hidden>
+      <h1>Your travel concierge</h1>
+      <p>Find flights and resorts, compare options and prepare a booking. Sign in to start.</p>
+      <button id="signin">Sign in</button>
+      <p class="hint">Test environment. Flights, resorts and payments are simulated. Nothing is really booked or charged.</p>
+    </section>
+    <section id="chat" class="card chat" hidden>
+      <div id="log" aria-live="polite"></div>
+      <form id="form">
+        <input id="msg" autocomplete="off" maxlength="4000" placeholder="Ask about flights, resorts or a booking">
+        <button type="submit" id="send">Send</button>
+      </form>
+      <p class="hint">Never type card numbers here. When it is time to pay you get a secure payment link.</p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

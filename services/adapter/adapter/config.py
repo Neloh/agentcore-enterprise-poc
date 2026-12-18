@@ -20,4 +20,5 @@ class Settings:
     max_response_bytes: int = field(default_factory=lambda: _int("MAX_RESPONSE_BYTES", 200000))
     invoke_attempts: int = field(default_factory=lambda: _int("INVOKE_ATTEMPTS", 3))
     # Stop retrying when less than this much Lambda time remains.
+    allowed_origin: str = field(default_factory=lambda: os.environ.get("ALLOWED_ORIGIN", ""))
     min_remaining_ms: int = field(default_factory=lambda: _int("MIN_REMAINING_MS", 6000))

@@ -29,6 +29,15 @@ Parameters:
   ThrottleBurst:
     Type: Number
     Default: 20
+  SiteOrigin:
+    Type: String
+    Description: Origin of the hosted UI, for CORS (for example https://d123.cloudfront.net). No trailing slash.
+    AllowedPattern: "^https://[a-z0-9.-]+$"
+  SitePath:
+    Type: String
+    Default: prod
+    AllowedValues: [prod, dev]
+    Description: Path of this environment's UI under the site, used for the sign-in callback.
   ReservedConcurrency:
     Type: Number
     Default: 0
@@ -75,12 +84,32 @@ Resources:
           RequireNumbers: true
           RequireSymbols: false
 
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref UserPool
+      Domain: !Sub "${ProjectName}-${AWS::AccountId}"
+      ManagedLoginVersion: 2
+
+  ManagedLoginStyle:
+    Type: AWS::Cognito::ManagedLoginBranding
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientId: !Ref UserPoolClient
+      UseCognitoProvidedValues: true
+
   UserPoolClient:
     Type: AWS::Cognito::UserPoolClient
     Properties:
       UserPoolId: !Ref UserPool
-      GenerateSecret: false
+      GenerateSecret: false  # browser app: authorization code flow with PKCE, no client secret
       ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub "${SiteOrigin}/${SitePath}/index.html"]
+      LogoutURLs: [!Sub "${SiteOrigin}/${SitePath}/index.html"]
       PreventUserExistenceErrors: ENABLED
       AccessTokenValidity: 60
       IdTokenValidity: 60
@@ -143,6 +172,7 @@ Resources:
           TABLE_NAME: !Ref IdempotencyTable
           RUNTIME_ARN: !Ref RuntimeArn
           RUNTIME_QUALIFIER: !Ref RuntimeQualifier
+          ALLOWED_ORIGIN: !Ref SiteOrigin
 
   AdapterInvokePermission:
     Type: AWS::Lambda::Permission
@@ -220,6 +250,49 @@ Resources:
         IntegrationHttpMethod: POST
         Uri: !Sub "arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AdapterFunction.Arn}/invocations"
 
+  ChatOptions:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      RestApiId: !Ref Api
+      ResourceId: !Ref ChatResource
+      HttpMethod: OPTIONS
+      AuthorizationType: NONE  # CORS preflight carries no credentials; it only returns the allowed origin
+      Integration:
+        Type: MOCK
+        RequestTemplates: { application/json: '{"statusCode": 204}' }
+        IntegrationResponses:
+          - StatusCode: "204"
+            ResponseParameters:
+              method.response.header.Access-Control-Allow-Origin: !Sub "'${SiteOrigin}'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Authorization,Content-Type,Idempotency-Key'"
+              method.response.header.Access-Control-Max-Age: "'600'"
+      MethodResponses:
+        - StatusCode: "204"
+          ResponseParameters:
+            method.response.header.Access-Control-Allow-Origin: true
+            method.response.header.Access-Control-Allow-Methods: true
+            method.response.header.Access-Control-Allow-Headers: true
+            method.response.header.Access-Control-Max-Age: true
+
+  # Let the browser read API Gateway's own errors (401 from the authorizer, 400 validation, 429 throttling).
+  Default4xx:
+    Type: AWS::ApiGateway::GatewayResponse
+    Properties:
+      RestApiId: !Ref Api
+      ResponseType: DEFAULT_4XX
+      ResponseParameters:
+        gatewayresponse.header.Access-Control-Allow-Origin: !Sub "'${SiteOrigin}'"
+        gatewayresponse.header.Vary: "'Origin'"
+  Default5xx:
+    Type: AWS::ApiGateway::GatewayResponse
+    Properties:
+      RestApiId: !Ref Api
+      ResponseType: DEFAULT_5XX
+      ResponseParameters:
+        gatewayresponse.header.Access-Control-Allow-Origin: !Sub "'${SiteOrigin}'"
+        gatewayresponse.header.Vary: "'Origin'"
+
   HealthMethod:
     Type: AWS::ApiGateway::Method
     Properties:
@@ -234,7 +307,7 @@ Resources:
 
   Deployment:
     Type: AWS::ApiGateway::Deployment
-    DependsOn: [ChatMethod, HealthMethod]
+    DependsOn: [ChatMethod, ChatOptions, HealthMethod, Default4xx, Default5xx]
     Properties:
       RestApiId: !Ref Api
       Description: !Sub "${ProjectName} v1 routes"
@@ -260,5 +333,7 @@ Outputs:
     Value: !Ref UserPool
   UserPoolClientId:
     Value: !Ref UserPoolClient
+  CognitoDomain:
+    Value: !Sub "https://${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com"
   IdempotencyTableName:
     Value: !Ref IdempotencyTable

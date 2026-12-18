@@ -188,3 +188,21 @@ def test_logs_never_contain_message_text(env, caplog):
     caplog.set_level(logging.INFO, logger="adapter")
     h.lambda_handler(event("my secret plans 4111"), Ctx())
     assert caplog.records and all("secret plans" not in r.getMessage() for r in caplog.records)
+
+
+def test_cors_header_is_the_single_allowed_origin(env):
+    import dataclasses
+
+    d = h.get_deps()
+    d.settings = dataclasses.replace(d.settings, allowed_origin="https://d1.cloudfront.net")
+    ok = h.lambda_handler(event(), Ctx())
+    assert ok["headers"]["Access-Control-Allow-Origin"] == "https://d1.cloudfront.net"
+    bad = h.lambda_handler(event(key=None), Ctx())
+    assert bad["headers"]["Access-Control-Allow-Origin"] == "https://d1.cloudfront.net"
+    replay = h.lambda_handler(event(), Ctx())
+    assert replay["headers"]["Access-Control-Allow-Origin"] == "https://d1.cloudfront.net"
+    assert "*" not in ok["headers"]["Access-Control-Allow-Origin"]
+
+
+def test_no_cors_header_without_configured_origin(env):
+    assert "Access-Control-Allow-Origin" not in h.lambda_handler(event(), Ctx())["headers"]

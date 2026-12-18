@@ -55,9 +55,17 @@ def get_deps() -> Deps:
     return _deps
 
 
+def _base_headers(cid: str) -> dict:
+    h = {"Content-Type": "application/json", "Cache-Control": "no-store", "X-Correlation-Id": cid}
+    origin = (_deps.settings.allowed_origin if _deps else "") or ""
+    if origin:  # exactly one allowed origin: the hosted UI
+        h.update({"Access-Control-Allow-Origin": origin, "Vary": "Origin",
+                  "Access-Control-Expose-Headers": "X-Correlation-Id,Retry-After,Idempotent-Replayed"})
+    return h
+
+
 def _resp(status: int, body: dict, cid: str, extra: dict | None = None) -> dict:
-    headers = {"Content-Type": "application/json", "Cache-Control": "no-store", "X-Correlation-Id": cid, **(extra or {})}
-    return {"statusCode": status, "headers": headers, "body": json.dumps(body)}
+    return {"statusCode": status, "headers": {**_base_headers(cid), **(extra or {})}, "body": json.dumps(body)}
 
 
 def _err(status: int, code: str, message: str, cid: str, extra: dict | None = None) -> dict:
@@ -156,8 +164,7 @@ def _chat(d: Deps, event: dict, rc: dict, headers: dict, cid: str, route: str, s
     if begun.outcome is Outcome.REPLAY:
         _log(cid, route, begun.status_code or 200, "replay", started, actor, len(message))
         return {"statusCode": begun.status_code, "body": begun.body,
-                "headers": {"Content-Type": "application/json", "Cache-Control": "no-store",
-                            "X-Correlation-Id": cid, "Idempotent-Replayed": "true"}}
+                "headers": {**_base_headers(cid), "Idempotent-Replayed": "true"}}
 
     owner = begun.owner
     try:
@@ -183,5 +190,4 @@ def _chat(d: Deps, event: dict, rc: dict, headers: dict, cid: str, route: str, s
     if not d.store.complete(pk, owner, 200, out):
         logger.warning(json.dumps({"correlation_id": cid, "outcome": "lost_ownership"}))
     _log(cid, route, 200, "ok", started, actor, len(message))
-    return {"statusCode": 200, "body": out,
-            "headers": {"Content-Type": "application/json", "Cache-Control": "no-store", "X-Correlation-Id": cid}}
+    return {"statusCode": 200, "body": out, "headers": _base_headers(cid)}
