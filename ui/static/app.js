@@ -27,7 +27,7 @@ async function post(path, body) {
 function add(text, cls) {
   const div = document.createElement("div");
   div.className = `msg ${cls}`;
-  div.textContent = text;
+  div.textContent = String(text).trim();
   $("log").appendChild(div);
   $("log").scrollTop = $("log").scrollHeight;
 }

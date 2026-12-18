@@ -17,7 +17,8 @@ from pathlib import Path
 
 _TOKEN = re.compile(r"[a-z0-9]+")
 _STOP = {"a", "an", "the", "and", "or", "for", "to", "in", "of", "with", "is", "are", "on", "at", "my", "me", "i", "we",
-         "which", "what", "that", "this", "it", "do", "does", "can", "you", "near", "from"}
+         "which", "what", "that", "this", "it", "do", "does", "can", "you", "near", "from", "about", "know",
+         "let", "tell", "show", "please", "want", "like", "would", "any", "some", "there", "has", "have", "be"}
 _STEM = {"kids": "kid", "children": "child", "toddler": "child", "toddlers": "child", "families": "family",
          "vegetarian": "vegetarian", "resorts": "resort", "beaches": "beach", "flights": "flight"}
 
@@ -43,7 +44,10 @@ class KnowledgeGraph:
             if e["from"] in self.nodes and e["to"] in self.nodes:
                 self._adj[e["from"]].append((e["to"], e["rel"]))
                 self._adj[e["to"]].append((e["from"], f"~{e['rel']}"))
-        self._tok = {i: _tokens(n["title"] + " " + n["text"] + " " + n.get("type", "")) for i, n in self.nodes.items()}
+        self._tok = {
+            i: _tokens(n["title"] + " " + n["text"] + " " + n.get("type", "") + " " + n.get("offer_id", "").replace("-", ""))
+            for i, n in self.nodes.items()
+        }
 
     @classmethod
     def load(cls, root: Path) -> "KnowledgeGraph":
@@ -56,9 +60,11 @@ class KnowledgeGraph:
         return cls(nodes, edges)
 
     def search(self, query: str, seeds: int = 2, hops: int = 1, max_passages: int = 8) -> list[Passage]:
-        q = _tokens(query)
+        q = _tokens(re.sub(r"\b([FR])-(\d+)\b", r"\1\2", query))
         scored = sorted(((len(q & t), i) for i, t in self._tok.items()), reverse=True)
-        seed_ids = [i for score, i in scored if score > 0][:seeds]
+        best = scored[0][0] if scored else 0
+        # Only the strongest matches seed the walk, so one shared common word does not pull in unrelated nodes.
+        seed_ids = [i for score, i in scored if score > 0 and score == best][:seeds]
         seen: dict[str, str] = {i: "match" for i in seed_ids}
         queue = deque((i, 0, "match") for i in seed_ids)
         while queue:

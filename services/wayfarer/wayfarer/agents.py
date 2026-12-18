@@ -162,17 +162,18 @@ def itinerary_tools(ctx: Ctx):
     @tool
     def query_knowledge(question: str) -> str:
         """Look up destinations, resort features and policies in the business knowledge graph.
-        Each result names the file it came from. Cite it.
+        Each result names the file it came from. Cite it. If nothing matches or the knowledge base is
+        unavailable, tell the user plainly and do not guess.
 
         Args:
             question: What to find out, in plain words.
         """
         kg = ctx.deps.knowledge
         if kg is None:
-            return "The knowledge base is not available right now. Say so and answer only from the offers."
+            return "The knowledge base is not available right now."
         hits = kg.search(question)
         if not hits:
-            return "Nothing in the knowledge base matches. Say so instead of guessing."
+            return "I have no information about that in our knowledge base."
         return _j([{"title": p.title, "text": p.text, "source": p.source} for p in hits])
 
     return [compare_offers, read_notes, query_knowledge, _note_tool(ctx, "itinerary")]
@@ -257,7 +258,7 @@ STUB_RULES: dict[str, tuple[list, str]] = {
             (_flags(r"confirmed booking of|\bpaid\b|payment (done|complete)|\b(book|reserve|checkout)\b"), "payments_agent", lambda m, t: {"request": t}),
             (_flags(r"speak to (a )?(human|person)|want a (human|person)|complain"), "care_agent", lambda m, t: {"request": t}),
             (_flags(r"call me|remember my|prefer|i'?m from|i am from|vegetarian|what do you remember|my name"), "profile_agent", lambda m, t: {"request": t}),
-            (_flags(r"compare|itinerary|suits?|child|kids?|toddler|policy"), "itinerary_agent", lambda m, t: {"request": t}),
+            (_flags(r"compare|itinerary|suits?|child|kids?|toddler|policy|tell me about|know about|about the|\b[FR]-\d+\b"), "itinerary_agent", lambda m, t: {"request": t}),
             (_flags(r"flight|resort|hotel|beach|trip"), "search_agent", lambda m, t: {"request": t}),
         ],
         "Hello! I can help you find flights and resorts, compare options and prepare a booking. What are you planning?",
@@ -283,7 +284,7 @@ STUB_RULES: dict[str, tuple[list, str]] = {
     "itinerary": (
         [
             (_flags(r"compare"), "compare_offers", lambda m, t: {"offer_ids": re.findall(r"[FR]-\d+", t)}),
-            (_flags(r"suits?|child|kids?|toddler|policy|itinerary"), "query_knowledge", lambda m, t: {"question": t}),
+            (_flags(r"suits?|child|kids?|toddler|policy|itinerary|about|\b[FR]-\d+\b"), "query_knowledge", lambda m, t: {"question": t}),
         ],
         "Tell me which offers to compare.",
     ),

@@ -54,3 +54,20 @@ def test_agent_answers_from_knowledge_and_cites_file(tmp_path, kg):
 def test_missing_knowledge_is_reported_not_invented(tmp_path):
     deps = Deps(memory=InMemoryMemoryStore(), workspace=Workspace(tmp_path), supplier=MockSupplier(), knowledge=None)
     assert "not available" in WayfarerSession("alice", "s1", deps).chat("which resort suits a toddler?")
+
+
+def test_offer_id_finds_its_resort(kg):
+    assert kg.search("R-201")[0].title == "Beachfront resort, Mauritius"
+
+
+def test_unknown_place_is_not_invented(tmp_path, kg):
+    from wayfarer.agents import Deps
+
+    deps = Deps(memory=InMemoryMemoryStore(), workspace=Workspace(tmp_path), supplier=MockSupplier(), knowledge=kg)
+    reply = WayfarerSession("alice", "s1", deps).chat("Let me know about Suncity resortrt")
+    assert "no information about that" in reply
+
+
+def test_filler_words_do_not_match(kg):
+    assert kg.search("let me know about it please") == []
+    assert "Mauritius airport" not in titles(kg.search("tell me about the Zanzibar resort"))

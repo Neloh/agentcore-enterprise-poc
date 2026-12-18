@@ -12,7 +12,7 @@ main { display: grid; grid-template-columns: 1fr 360px; gap: 16px; padding: 16px
 .bot { background: #eef0f3; }
 .err { background: #fde2e2; }
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.suggest button { font-size: 12px; background: #eef0f3; border: 1px solid #d5d9df; border-radius: 14px; padding: 4px 10px; cursor: pointer; }
+.suggest button { font-size: 12px; color: #1c1f24; background: #eef0f3; border: 1px solid #d5d9df; border-radius: 14px; padding: 4px 10px; cursor: pointer; }
 form { display: flex; gap: 8px; }
 #msg { flex: 1; padding: 10px; border: 1px solid #ccd1d8; border-radius: 8px; font-size: 15px; }
 button { padding: 8px 14px; border: 0; border-radius: 8px; background: #12355b; color: #fff; cursor: pointer; }
@@ -25,3 +25,4 @@ aside h2 { font-size: 14px; margin: 16px 0 4px; }
 #activity li.denied { border-color: #c0392b; background: #fbeeee; }
 #memory li { padding: 3px 0; }
 #notes { font-size: 12px; background: #f5f6f8; padding: 8px; max-height: 180px; overflow: auto; white-space: pre-wrap; }
+.suggest button:hover { background: #dbe9ff; }

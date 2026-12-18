@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import secrets
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -105,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
         with _lock:
             start = len(_activity)
             if path == "/api/chat":
-                payload = {"actor_id": actor, "session_id": session, "message": body.get("message", ""), "correlation_id": "local"}
+                payload = {"actor_id": actor, "session_id": session, "message": body.get("message", ""), "correlation_id": "loc-" + secrets.token_hex(4)}
             elif path == "/api/memory":
                 payload = {"actor_id": actor, "session_id": session, "op": "memory_list"}
             elif path == "/api/forget":
