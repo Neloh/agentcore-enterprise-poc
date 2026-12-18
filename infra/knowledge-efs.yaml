@@ -1,0 +1,113 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Wayfarer v2 - bring-your-own EFS for proprietary business knowledge. Mounted read-only
+  into the agent runtime at /mnt/knowledge. Holds nothing else: scratch workspace uses
+  AgentCore managed session storage. Only adds new resources to an existing VPC.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: wayfarer
+    AllowedPattern: "^[a-z][a-z0-9-]{2,30}$"
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  PrivateSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Two private subnets in different Availability Zones, with a route to a NAT gateway.
+
+Resources:
+  RuntimeSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Wayfarer agent runtime (VPC mode)
+      VpcId: !Ref VpcId
+      SecurityGroupEgress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: AWS APIs and Slack over HTTPS via NAT }
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-runtime" }
+
+  EfsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: NFS from the Wayfarer runtime only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 2049, ToPort: 2049, SourceSecurityGroupId: !Ref RuntimeSecurityGroup, Description: NFS from runtime }
+      Tags:
+        - { Key: Name, Value: !Sub "${ProjectName}-efs" }
+
+  # Egress from the runtime to NFS is added as a separate rule to avoid a circular reference.
+  RuntimeToEfs:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref RuntimeSecurityGroup
+      IpProtocol: tcp
+      FromPort: 2049
+      ToPort: 2049
+      DestinationSecurityGroupId: !Ref EfsSecurityGroup
+      Description: NFS to the knowledge file system
+
+  KnowledgeFileSystem:
+    Type: AWS::EFS::FileSystem
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Encrypted: true
+      PerformanceMode: generalPurpose
+      ThroughputMode: elastic
+      BackupPolicy: { Status: ENABLED }
+      LifecyclePolicies:
+        - TransitionToIA: AFTER_30_DAYS
+      FileSystemPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyNonTls
+            Effect: Deny
+            Principal: { AWS: "*" }
+            Action: "*"
+            Resource: !Sub "arn:${AWS::Partition}:elasticfilesystem:${AWS::Region}:${AWS::AccountId}:file-system/*"
+            Condition:
+              Bool: { "aws:SecureTransport": "false" }
+          - Sid: DenyMountWithoutAccessPoint
+            Effect: Deny
+            Principal: { AWS: "*" }
+            Action: [elasticfilesystem:ClientMount, elasticfilesystem:ClientRootAccess]
+            Resource: !Sub "arn:${AWS::Partition}:elasticfilesystem:${AWS::Region}:${AWS::AccountId}:file-system/*"
+            Condition:
+              "Null": { "elasticfilesystem:AccessPointArn": "true" }
+      FileSystemTags:
+        - { Key: Name, Value: !Sub "${ProjectName}-knowledge" }
+        - { Key: data-class, Value: proprietary }
+
+  MountTargetA:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref KnowledgeFileSystem
+      SubnetId: !Select [0, !Ref PrivateSubnetIds]
+      SecurityGroups: [!Ref EfsSecurityGroup]
+
+  MountTargetB:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref KnowledgeFileSystem
+      SubnetId: !Select [1, !Ref PrivateSubnetIds]
+      SecurityGroups: [!Ref EfsSecurityGroup]
+
+  KnowledgeAccessPoint:
+    Type: AWS::EFS::AccessPoint
+    Properties:
+      FileSystemId: !Ref KnowledgeFileSystem
+      PosixUser: { Uid: "1000", Gid: "1000" }
+      RootDirectory:
+        Path: /knowledge
+        CreationInfo: { OwnerUid: "1000", OwnerGid: "1000", Permissions: "0750" }
+      AccessPointTags:
+        - { Key: Name, Value: !Sub "${ProjectName}-knowledge-ap" }
+
+Outputs:
+  FileSystemId:
+    Value: !Ref KnowledgeFileSystem
+  AccessPointArn:
+    Value: !GetAtt KnowledgeAccessPoint.Arn
+  RuntimeSecurityGroupId:
+    Value: !Ref RuntimeSecurityGroup

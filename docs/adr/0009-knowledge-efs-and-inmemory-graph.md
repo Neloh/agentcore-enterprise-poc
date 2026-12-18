@@ -23,3 +23,21 @@ follow relationships between them. A managed graph database is a standing cost.
 - The itinerary agent has a `query_knowledge` tool. The tool says so when the knowledge base is unavailable or has no match, and the prompt tells it not to guess.
 - Keyword matching is a deliberate first step. Embedding-based seed selection is a later improvement and is not built.
 - Not done: loading from the EFS mount. The loader takes a directory, and the EFS mount in AWS is a deployment step still to verify.
+
+## Revision (user direction): EFS holds proprietary knowledge only
+Decision change: the shared read-write workspace no longer lives on EFS.
+- EFS (bring-your-own) is mounted read-only at `/mnt/knowledge` and holds only the proprietary business files: the graph JSON, destination, resort, supplier and policy documents. The point of including it is to show the bring-your-own option for data the business owns.
+- The swarm's scratch workspace (`plan.md`, `tasks.json`, per-agent notes) uses AgentCore managed session storage at `/mnt/workspace`. It needs no VPC and is isolated per session. Documented limits: it is a preview feature, it expires after 14 days idle, and it resets when the runtime version is updated. That is acceptable for scratch notes and must not hold anything we need to keep.
+- Amazon S3 Files or a plain S3 bucket are valid alternatives for the same data. A bucket mount needs no VPC. EFS was chosen because the account already has a VPC for it and the user asked for it. If the VPC requirement gets in the way (see the telemetry ADR), switching the knowledge mount to S3 is the fallback.
+
+Network (from lab inspection, account 966262213808, us-east-1, VPC `vpc-0b6f0ffdcd2089e3f`, tag "VPC - emr-vpc-2"):
+- DNS support and hostnames are enabled.
+- Private subnets used: `subnet-00e87e71bfa52420c` (us-east-1a) and `subnet-0e00b11764a056169` (us-east-1b). Both route to NAT gateway `nat-0ecb6db1587d5785b`, which gives the runtime outbound HTTPS for Slack.
+- The VPC is shared with many other lab resources. The template only adds a new security group, file system, mount targets and access point. It changes nothing that exists.
+
+Implementation: `infra/knowledge-efs.yaml` (lints clean, not deployed). It encrypts the file system, denies non-TLS access, denies any mount that does not go through the access point, allows NFS only from the runtime's own security group, and retains the file system if the stack is deleted.
+
+To verify at deploy time, none of this is proven yet:
+- That EFS accepts the wildcard resource in the file system policy.
+- That a runtime in VPC mode can mount the access point read-only using its execution role, and what permissions that role needs.
+- That a runtime in this VPC reaches AgentCore Memory, Bedrock and ECR. The VPC has endpoints for ECR, STS and CloudWatch Logs but none for Bedrock or AgentCore, so those calls would go through the NAT gateway.
