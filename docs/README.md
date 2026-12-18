@@ -27,10 +27,11 @@ assumptions that must be confirmed in a lab account before they appear in any ar
 - [Architecture decision records](adr/): one file per decision
 - [Diagrams](diagrams/): draw.io sources
 - [Sequence diagrams](sequences/): Mermaid, rendered by GitHub
+- [Real-model findings](real-model-findings.md) and [log review and teardown](log-review-and-teardown.md)
 
 ## Build order
 
-Progress: phases 0 to 3 done offline (Memory verified in the lab). Phase 4: guardrail deployed and verified (42/42). Phase 5: ArgoCD on local kind tracking branch v2, release and rollback loop verified in dry-run. Cedar, payment adapters, telemetry wiring and Slack next.
+Progress: offline build, guardrail, AgentCore deployment, real-model evals and a hosted prod/dev test done. Runtime and hosting deleted after the test; see log-review-and-teardown.md.
 
 0. Design docs (this folder)
 1. Supervisor and specialist agents, offline against the stub model
