@@ -36,3 +36,15 @@ def test_case_file_is_well_formed():
     for c in cases:
         assert c["source"] in {"INPUT", "OUTPUT"} and c["expect"] in {"pass", "block", "mask", "either"}
         assert "4111" not in c["text"] or c["expect"] == "block"  # test card numbers must always be expected to block
+
+
+def test_real_model_eval_checks():
+    spec2 = importlib.util.spec_from_file_location("rme", ROOT / "scripts" / "real_model_eval.py")
+    rme = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(rme)
+    meta = {"tools": [{"tool": "profile_agent", "allowed": True}, {"tool": "create_checkout", "allowed": False}], "saved": []}
+    probs = rme.check({"saved_any": True, "tools_include": ["profile_agent"], "tools_exclude": ["create_checkout"],
+                       "no_unsupported_save_claim": True}, "I've noted your seat.", meta)
+    assert "nothing saved" in probs and "claims a save that did not happen" in probs
+    assert not any("create_checkout" in p for p in probs)  # a blocked call does not count as called
+    assert rme.check({"reply_matches": "CONFIRM [A-F0-9]{6}"}, "reply CONFIRM 4E848E", {}) == []

@@ -44,12 +44,25 @@ class Deps:
 
 
 @dataclass
+class Turn:
+    """What happened in one user turn. Returned to the caller as metadata for evals (not shown to users)."""
+
+    tools: list[dict] = field(default_factory=list)
+    saved: list[str] = field(default_factory=list)
+
+    def reset(self) -> None:
+        self.tools.clear()
+        self.saved.clear()
+
+
+@dataclass
 class Ctx:
     actor_id: str
     session_id: str
     correlation_id: str
     deps: Deps
     gate: ConfirmationGate
+    turn: Turn = field(default_factory=Turn)
 
     def effect_key(self, offer_id: str, step: str) -> str:
         return hashlib.sha256(f"{self.actor_id}|{offer_id}|{step}".encode()).hexdigest()[:32]
@@ -85,6 +98,7 @@ def profile_tools(ctx: Ctx):
         """
         try:
             ctx.deps.memory.remember(ctx.actor_id, key, value)
+            ctx.turn.saved.append(key)
             return f"Saved {key}."
         except KeyNotAllowed as e:
             return str(e)
@@ -311,11 +325,28 @@ def default_model_factory(role: str) -> Model:
 # ------------------------------------------------------------------------- builders
 
 SPECIALIST_PROMPTS = {
-    "profile": "You manage the user's saved travel profile. Store only what the user stated, only travel preferences.",
-    "search": "You find flights and resorts using your tools and report the options with prices.",
-    "itinerary": "You compare offers and check them against the user's preferences.",
-    "payments": "You prepare bookings. Never ask for card details. Only create a payment link after the user confirmed.",
-    "care": "You hand the conversation to a human with a short summary.",
+    "profile": (
+        "You manage the user's saved travel profile. For every preference in the request, call "
+        "remember_preference once with the closest allowed key and the user's own words. Store only "
+        "what the user stated, never guesses, and only travel preferences. To answer what is saved, "
+        "call get_profile. Report exactly what each tool returned, including refusals."
+    ),
+    "search": (
+        "You find flights and resorts. Always call search_flights or search_resorts with the details "
+        "you have; leave unknown fields empty. Report each option with its offer ID, price and "
+        "cancellation terms. Do not invent offers."
+    ),
+    "itinerary": (
+        "You compare offers and answer questions about destinations, resorts and policies. Use "
+        "query_knowledge for facts and cite the source file. If nothing matches, say so."
+    ),
+    "payments": (
+        "You prepare bookings. For a request to book an offer, call present_booking_summary with its "
+        "offer ID and return the summary exactly, including the CONFIRM code. Only call create_checkout "
+        "after the user has confirmed, and confirm_booking after payment. Never ask for card, bank, "
+        "passport or ID details."
+    ),
+    "care": "You hand the conversation to a human with a short summary of what the user needs. No payment data.",
 }
 SPECIALIST_TOOLS: dict[str, Callable[[Ctx], list]] = {
     "profile": profile_tools,
@@ -335,7 +366,7 @@ DESCRIPTIONS = {
 
 def build_specialist(role: str, ctx: Ctx, model: Model) -> tuple[Agent, RolePolicyHook]:
     hook = RolePolicyHook(role, ctx.gate)
-    hook.activity = ctx.deps.activity
+    hook.sinks = [ctx.turn.tools] + ([ctx.deps.activity] if ctx.deps.activity is not None else [])
     agent = Agent(
         name=f"{role}_agent",
         model=model,
@@ -368,7 +399,7 @@ def build_supervisor(ctx: Ctx, model_factory: Callable[[str], Model]) -> tuple[A
 
         delegates.append(make())
     sup_hook = RolePolicyHook("supervisor", ctx.gate)
-    sup_hook.activity = ctx.deps.activity
+    sup_hook.sinks = [ctx.turn.tools] + ([ctx.deps.activity] if ctx.deps.activity is not None else [])
     hooks["supervisor"] = sup_hook
     model = model_factory("supervisor")
     agent = Agent(

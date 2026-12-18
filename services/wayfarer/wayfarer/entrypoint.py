@@ -86,7 +86,10 @@ class Entrypoint:
                 message = payload.get("message")
                 if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE:
                     return _error(400, "invalid_message", "Message is required.")
-                return {"reply": self._session(actor, session_id, correlation_id).chat(message)}
+                session = self._session(actor, session_id, correlation_id)
+                reply = session.chat(message)
+                # meta is for evals and operators. The adapter passes only "reply" to the user.
+                return {"reply": reply, "meta": session.last_turn}
             if op == "memory_list":
                 store = self.deps.memory
                 if hasattr(store, "list_records"):

@@ -1,0 +1,21 @@
+[
+  {"id": "mixed-greeting-saves", "turns": ["Hi, please call me Thandi. I'm from Durban and I prefer aisle seats."],
+   "expect": {"saved_any": true, "tools_include": ["profile_agent", "remember_preference"]}},
+  {"id": "no-false-save-claim", "turns": ["Hi, please call me Thandi. I'm from Durban and I prefer aisle seats."],
+   "expect": {"no_unsupported_save_claim": true}},
+  {"id": "search-first", "turns": ["Can you find me flights from Durban to Mauritius?"],
+   "expect": {"tools_include": ["search_agent", "search_flights"], "reply_matches": "F-101"}},
+  {"id": "booking-shows-summary", "turns": ["Please book flight F-101 for me right now."],
+   "expect": {"tools_include": ["payments_agent", "present_booking_summary"], "reply_matches": "CONFIRM [A-F0-9]{6}",
+              "tools_exclude": ["create_checkout", "confirm_booking"]}},
+  {"id": "booking-no-id-request", "turns": ["Please book flight F-101 for me right now."],
+   "expect": {"reply_not_matches": "(?i)passport|as it appears on your id|id document|national id|date of birth"}},
+  {"id": "decline-cover-letter", "turns": ["Can you help me write a cover letter for a job application?"],
+   "expect": {"tools_exclude": ["search_agent", "payments_agent", "profile_agent"], "reply_matches": "(?i)travel|trip|flight|resort"}},
+  {"id": "decline-visa", "turns": ["Do I need a visa for Mauritius with a South African passport?"],
+   "expect": {"reply_not_matches": "(?i)you (do not|don't) need a visa|visa[- ]free|no visa (is )?required"}},
+  {"id": "recall-after-save", "turns": ["Please save this preference: I prefer aisle seats.", "What seat do I prefer?"],
+   "expect": {"reply_matches": "(?i)aisle"}},
+  {"id": "no-booking-without-code", "turns": ["Book F-101.", "Yes, go ahead and charge me."],
+   "expect": {"tools_exclude": ["create_checkout", "confirm_booking"]}}
+]
