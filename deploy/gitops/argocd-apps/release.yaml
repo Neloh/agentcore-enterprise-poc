@@ -15,3 +15,9 @@ spec:
   syncPolicy:
     automated: { prune: true, selfHeal: true }
     syncOptions: [CreateNamespace=true]
+    # A refused release must fail fast. Without a cap, ArgoCD keeps retrying the bad commit with
+    # growing backoff, and because one sync runs at a time, the fix commit waits behind it.
+    # Found in the lab: the rollback commit stayed OutOfSync until the retries were terminated.
+    retry:
+      limit: 1
+      backoff: { duration: 10s, factor: 1, maxDuration: 10s }
