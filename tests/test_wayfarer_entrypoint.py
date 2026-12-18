@@ -79,7 +79,30 @@ def test_adapter_and_runtime_derive_the_same_session_id():
 def test_stub_is_default_and_bedrock_builds_without_calling_aws():
     assert make_model_factory({}) is not None
     f = make_model_factory({"MODEL_PROVIDER": "bedrock", "GUARDRAIL_ID": "g", "GUARDRAIL_VERSION": "1"})
-    assert f("supervisor") is not None
+    cfg = f("supervisor").get_config()
+    assert cfg["guardrail_id"] == "g" and cfg["guardrail_version"] == "1"
+    assert cfg["guardrail_latest_message"] is False and cfg["guardrail_redact_output"] is True
+    assert cfg["guardrail_trace"] == "disabled"  # trace would carry original PII values
+
+
+def test_bedrock_without_guardrail_fails_closed():
+    from wayfarer.models import GuardrailNotConfigured
+
+    with pytest.raises(GuardrailNotConfigured):
+        make_model_factory({"MODEL_PROVIDER": "bedrock"})
+    with pytest.raises(GuardrailNotConfigured):
+        make_model_factory({"MODEL_PROVIDER": "bedrock", "GUARDRAIL_ID": "g", "GUARDRAIL_VERSION": "DRAFT"})
+    assert make_model_factory({"MODEL_PROVIDER": "bedrock", "WAYFARER_ALLOW_NO_GUARDRAIL": "true"}) is not None
+
+
+def test_blocked_messages_match_the_guardrail_template():
+    from pathlib import Path
+
+    from wayfarer.models import BLOCKED_INPUT, BLOCKED_OUTPUT
+
+    tpl = (Path(__file__).resolve().parents[1] / "infra" / "guardrail.yaml").read_text()
+    flat = " ".join(tpl.split())
+    assert BLOCKED_INPUT in flat and BLOCKED_OUTPUT in flat
 
 
 def test_error_payload_from_runtime_is_never_shown_as_a_reply():

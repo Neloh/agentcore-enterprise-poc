@@ -30,7 +30,7 @@ assumptions that must be confirmed in a lab account before they appear in any ar
 
 ## Build order
 
-Progress: phases 0 to 2 done offline. Phase 3 done offline (memory store with forget-me, runtime entrypoint, knowledge graph). Memory behaviour verified in the lab. Nothing deployed.
+Progress: phases 0 to 3 done offline (Memory verified in the lab). Phase 4 in progress: guardrail deployed to the lab and verified (42/42 cases). Cedar policies and payment adapters next.
 
 0. Design docs (this folder)
 1. Supervisor and specialist agents, offline against the stub model
@@ -60,3 +60,4 @@ Progress: phases 0 to 2 done offline. Phase 3 done offline (memory store with fo
 | 0012 | Mocked suppliers and failure injection |
 | 0013 | Secrets and credentials handling |
 | 0014 | HTTP protocol for the wayfarer runtime, not A2A for now |
+| 0015 | Bedrock Guardrail configuration, and what it does not cover |

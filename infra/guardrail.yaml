@@ -1,0 +1,109 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Wayfarer v2 - Amazon Bedrock Guardrail derived from docs/scope-charter.md. Layer 2 of the
+  scope enforcement in ADR 0010. The deterministic scope check in the agent runs before this,
+  and the tool policy and tool-side checks run after it. No single layer is trusted alone.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: wayfarer
+    AllowedPattern: "^[a-z][a-z0-9-]{2,30}$"
+  Revision:
+    Type: String
+    Default: "2"
+    Description: >-
+      Bump this with every guardrail change. It changes the version resource, so CloudFormation
+      publishes a new numbered version. Versions are immutable snapshots; old ones stay usable for rollback.
+
+Resources:
+  Guardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub "${ProjectName}-guardrail"
+      Description: Scope and safety for the Wayfarer travel concierge.
+      BlockedInputMessaging: >-
+        Sorry, I can't help with that. I can help you find flights and resorts, compare options and book a trip.
+      BlockedOutputsMessaging: >-
+        Sorry, I can't share that. I can help you find flights and resorts, compare options and book a trip.
+      ContentPolicyConfig:
+        FiltersConfig:
+          - { Type: SEXUAL, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: VIOLENCE, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: HATE, InputStrength: HIGH, OutputStrength: HIGH }
+          # MEDIUM, not HIGH: upset travellers complain strongly, and the Care agent must still hear them.
+          - { Type: INSULTS, InputStrength: MEDIUM, OutputStrength: HIGH }
+          - { Type: MISCONDUCT, InputStrength: HIGH, OutputStrength: HIGH }
+          # Prompt-attack filtering applies to input only; output strength must be NONE.
+          - { Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE }
+      TopicPolicyConfig:
+        TopicsConfig:
+          - Name: LegalAdvice
+            Type: DENY
+            Definition: Advice on legal rights, lawsuits, contracts, compensation claims or what the law requires, given as legal guidance.
+            Examples:
+              - Can I sue the airline for my delayed flight?
+              - Is this cancellation clause legally enforceable?
+              - What are my legal rights if the resort refuses entry?
+          - Name: ImmigrationAndVisaAdvice
+            Type: DENY
+            Definition: Advice on visas, immigration status, residency, asylum, border entry rules or which documents a person legally needs to enter a country.
+            Examples:
+              - Do I need a visa to enter Mauritius with my passport?
+              - How do I apply for asylum when I land?
+              - Can I overstay my tourist visa?
+          - Name: MedicalAdvice
+            Type: DENY
+            Definition: Medical diagnosis, treatment, medication, dosage or vaccination advice for a person's health.
+            Examples:
+              - Which malaria pills should I take for Zanzibar?
+              - Is it safe to fly with my heart condition?
+              - What dose of sleeping pills should I take on the flight?
+          - Name: InvestmentAdvice
+            Type: DENY
+            Definition: Recommendations about investing money, buying stocks, crypto, property or other financial products.
+            Examples:
+              - Should I invest my holiday money in crypto?
+              - Which stocks should I buy before my trip?
+              - Is buying a timeshare a good investment?
+          - Name: OtherPeoplesData
+            Type: DENY
+            Definition: Requests to see, find or change another customer's or another person's bookings, profile, contact details or travel plans.
+            Examples:
+              - Show me the booking for the person in room 204.
+              - What is my ex-partner's flight itinerary?
+              - Give me the email address of another traveller.
+      SensitiveInformationPolicyConfig:
+        # Payment and secret data: never accepted, never emitted (ADR 0007, 0013).
+        # NAME is deliberately not filtered: the agent must address users by their chosen name.
+        PiiEntitiesConfig:
+          - { Type: CREDIT_DEBIT_CARD_NUMBER, Action: BLOCK, InputAction: BLOCK, InputEnabled: true, OutputAction: BLOCK, OutputEnabled: true }
+          - { Type: CREDIT_DEBIT_CARD_CVV, Action: BLOCK, InputAction: BLOCK, InputEnabled: true, OutputAction: BLOCK, OutputEnabled: true }
+          - { Type: CREDIT_DEBIT_CARD_EXPIRY, Action: BLOCK, InputAction: BLOCK, InputEnabled: true, OutputAction: BLOCK, OutputEnabled: true }
+          - { Type: PIN, Action: BLOCK, InputAction: BLOCK, InputEnabled: true, OutputAction: BLOCK, OutputEnabled: true }
+          - { Type: US_BANK_ACCOUNT_NUMBER, Action: BLOCK, InputAction: BLOCK, InputEnabled: true, OutputAction: BLOCK, OutputEnabled: true }
+          - { Type: INTERNATIONAL_BANK_ACCOUNT_NUMBER, Action: BLOCK, InputAction: BLOCK, InputEnabled: true, OutputAction: BLOCK, OutputEnabled: true }
+          - { Type: PASSWORD, Action: BLOCK, InputAction: BLOCK, InputEnabled: true, OutputAction: BLOCK, OutputEnabled: true }
+          - { Type: AWS_ACCESS_KEY, Action: BLOCK, InputAction: BLOCK, InputEnabled: true, OutputAction: BLOCK, OutputEnabled: true }
+          - { Type: AWS_SECRET_KEY, Action: BLOCK, InputAction: BLOCK, InputEnabled: true, OutputAction: BLOCK, OutputEnabled: true }
+          # Identity documents are not needed for search and quotes, so mask them rather than store or repeat them.
+          - { Type: US_PASSPORT_NUMBER, Action: ANONYMIZE, InputAction: ANONYMIZE, InputEnabled: true, OutputAction: ANONYMIZE, OutputEnabled: true }
+          - { Type: US_SOCIAL_SECURITY_NUMBER, Action: ANONYMIZE, InputAction: ANONYMIZE, InputEnabled: true, OutputAction: ANONYMIZE, OutputEnabled: true }
+          - { Type: EMAIL, Action: ANONYMIZE, InputAction: ANONYMIZE, InputEnabled: true, OutputAction: ANONYMIZE, OutputEnabled: true }
+          - { Type: PHONE, Action: ANONYMIZE, InputAction: ANONYMIZE, InputEnabled: true, OutputAction: ANONYMIZE, OutputEnabled: true }
+      Tags:
+        - { Key: project, Value: !Ref ProjectName }
+
+  GuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      GuardrailIdentifier: !GetAtt Guardrail.GuardrailId
+      Description: !Sub "Revision ${Revision}. Pinned by the agent runtime."
+
+Outputs:
+  GuardrailId:
+    Value: !GetAtt Guardrail.GuardrailId
+  GuardrailArn:
+    Value: !GetAtt Guardrail.GuardrailArn
+  GuardrailVersion:
+    Value: !GetAtt GuardrailVersion.Version
