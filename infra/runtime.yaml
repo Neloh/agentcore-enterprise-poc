@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Wayfarer v2 - agent runtime prerequisites: ECR repository, AgentCore Memory (per-user
+  namespaces, ADR 0008) and a least-privilege execution role. The runtime itself is created
+  by deploy/agentcore.py so versions and endpoints can be promoted and rolled back (ADR 0005).
+
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks: [E3006]  # AWS::BedrockAgentCore::Memory exists in us-east-1 but is missing from the bundled cfn-lint schema
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: wayfarer
+    AllowedPattern: "^[a-z][a-z0-9-]{2,30}$"
+  RuntimeName:
+    Type: String
+    Default: wayfarer_agent
+    AllowedPattern: "^[a-zA-Z][a-zA-Z0-9_]{0,47}$"
+  GuardrailArn:
+    Type: String
+    AllowedPattern: "^arn:aws:bedrock:[a-z0-9-]+:[0-9]{12}:guardrail/[a-z0-9]+$"
+  ModelId:
+    Type: String
+    Default: anthropic.claude-haiku-4-5-20251001-v1:0
+  InferenceProfileId:
+    Type: String
+    Default: us.anthropic.claude-haiku-4-5-20251001-v1:0
+
+Resources:
+  AgentRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Sub "${ProjectName}/agent"
+      ImageTagMutability: IMMUTABLE
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EncryptionConfiguration: { EncryptionType: AES256 }
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"keep last 20","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":20},"action":{"type":"expire"}}]}'
+
+  Memory:
+    Type: AWS::BedrockAgentCore::Memory
+    Properties:
+      Name: !Sub "${RuntimeName}_memory"
+      Description: Wayfarer per-user travel preferences and facts.
+      # Raw events expire after 30 days. Extracted records persist until "forget me" deletes them (ADR 0008).
+      EventExpiryDuration: 30
+      MemoryStrategies:
+        # Namespace templates must match wayfarer/agentcore_memory.py NAMESPACE_KINDS.
+        - UserPreferenceMemoryStrategy: { Name: prefs, Namespaces: ["/users/{actorId}/preferences"] }
+        - SemanticMemoryStrategy: { Name: facts, Namespaces: ["/users/{actorId}/facts"] }
+      Tags: { project: !Ref ProjectName }
+
+  RuntimeExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${ProjectName}-runtime-exec-${AWS::Region}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: bedrock-agentcore.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: { aws:SourceAccount: !Ref AWS::AccountId }
+              ArnLike: { aws:SourceArn: !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:*" }
+      Policies:
+        - PolicyName: wayfarer-runtime
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PullOwnImage
+                Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !GetAtt AgentRepository.Arn
+              - Sid: EcrToken
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: Logs
+                Effect: Allow
+                Action: [logs:CreateLogGroup, logs:DescribeLogStreams, logs:CreateLogStream, logs:PutLogEvents]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/${RuntimeName}-*"
+                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/${RuntimeName}-*:log-stream:*"
+              - Sid: LogGroupsList
+                Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:*"
+              - Sid: Tracing
+                Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords, xray:GetSamplingRules, xray:GetSamplingTargets]
+                Resource: "*"
+              - Sid: Metrics
+                Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition: { StringEquals: { cloudwatch:namespace: bedrock-agentcore } }
+              - Sid: WorkloadIdentity
+                Effect: Allow
+                Action: [bedrock-agentcore:GetWorkloadAccessToken, bedrock-agentcore:GetWorkloadAccessTokenForJWT, bedrock-agentcore:GetWorkloadAccessTokenForUserId]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default"
+                  - !Sub "arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:workload-identity-directory/default/workload-identity/${RuntimeName}-*"
+              - Sid: OneModelViaItsInferenceProfile
+                Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/${InferenceProfileId}"
+                  # The US cross-Region profile routes to these Regions.
+                  - !Sub "arn:${AWS::Partition}:bedrock:us-east-1::foundation-model/${ModelId}"
+                  - !Sub "arn:${AWS::Partition}:bedrock:us-east-2::foundation-model/${ModelId}"
+                  - !Sub "arn:${AWS::Partition}:bedrock:us-west-2::foundation-model/${ModelId}"
+              - Sid: OwnGuardrailOnly
+                Effect: Allow
+                Action: bedrock:ApplyGuardrail
+                Resource: !Ref GuardrailArn
+              - Sid: OwnMemoryOnly
+                Effect: Allow
+                Action:
+                  - bedrock-agentcore:CreateEvent
+                  - bedrock-agentcore:ListEvents
+                  - bedrock-agentcore:DeleteEvent
+                  - bedrock-agentcore:ListSessions
+                  - bedrock-agentcore:ListMemoryRecords
+                  - bedrock-agentcore:RetrieveMemoryRecords
+                  - bedrock-agentcore:GetMemoryRecord
+                  - bedrock-agentcore:BatchDeleteMemoryRecords
+                Resource: !GetAtt Memory.MemoryArn
+
+Outputs:
+  RepositoryUri:
+    Value: !GetAtt AgentRepository.RepositoryUri
+  MemoryId:
+    Value: !GetAtt Memory.MemoryId
+  RuntimeExecutionRoleArn:
+    Value: !GetAtt RuntimeExecutionRole.Arn
