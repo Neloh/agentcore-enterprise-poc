@@ -39,6 +39,7 @@ import telemetry  # noqa: E402  (ui/telemetry.py)
 HOST = os.environ.get("WAYFARER_UI_BIND", "127.0.0.1")
 PORT = int(os.environ.get("WAYFARER_UI_PORT", "8765"))
 IN_CLUSTER = os.environ.get("WAYFARER_UI_IN_CLUSTER") == "true"
+ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 STATIC = Path(__file__).resolve().parent / "static"
 USERS = {"alice": "Alice (test user)", "bob": "Bob (test user)"}
 MAX_BODY = 16384
@@ -62,7 +63,9 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write(f"{self.command} {self.path.split('?')[0]} {args[1] if len(args) > 1 else ''}\n")
 
     def _host_ok(self) -> bool:
-        return self.headers.get("Host", "") in {f"{HOST}:{PORT}", f"localhost:{PORT}"}
+        # The browser always reaches this through a loopback address (directly, or via kubectl
+        # port-forward), so accept only loopback names whatever the bind address is.
+        return self.headers.get("Host", "") in ALLOWED_HOSTS
 
     def _send(self, status: int, body: bytes, ctype: str) -> None:
         self.send_response(status)

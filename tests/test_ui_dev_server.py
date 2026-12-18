@@ -88,3 +88,9 @@ def test_bind_guard(server):
     for host, flag in (("0.0.0.0", False), ("192.168.1.5", True), ("::", True)):
         with pytest.raises(SystemExit):
             ds.check_bind(host, flag)
+
+
+def test_host_check_does_not_depend_on_bind_address(server):
+    ds, port = server
+    assert ds.ALLOWED_HOSTS == {f"127.0.0.1:{port}", f"localhost:{port}"}
+    assert f"0.0.0.0:{port}" not in ds.ALLOWED_HOSTS

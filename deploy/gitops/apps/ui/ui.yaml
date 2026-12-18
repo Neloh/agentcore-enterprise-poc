@@ -15,7 +15,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 1000 }
       containers:
         - name: ui
-          image: wayfarer-ui:0.1.0
+          image: wayfarer-ui:0.1.1
           imagePullPolicy: Never
           ports: [{ containerPort: 8765 }]
           env:
