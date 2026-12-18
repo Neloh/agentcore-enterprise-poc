@@ -31,3 +31,29 @@ The scripted stub always routes "call me ..." to the profile agent, so the offli
 ## Platform findings
 - A runtime session keeps the version it started on. After `staging` moved to version 3, calls with the same session ID still ran version 2 code. Only a new session reached version 3. See ADR 0005.
 - The runtime user ID header is not forwarded into the container. See ADR 0014.
+
+## Results after the fixes
+`scripts/real_model_eval.py`, 3 runs per case, each run in a fresh session, `staging` endpoint.
+
+| Case | v3 (before) | v4 (prompts, save-claim check, metadata) | v5 (harness booking summary) |
+|---|---|---|---|
+| mixed-greeting-saves | not measurable (no metadata) | 3/3 | 3/3 |
+| no-false-save-claim | 0/3 (see note) | 3/3 | 3/3 |
+| search-first | not run | 3/3 | 2/3 (one reply left out the offer IDs) |
+| booking-shows-summary | not run | 0/3 | 3/3 |
+| booking-no-id-request | 2/3 | 3/3 | 3/3 (now also checks email and phone) |
+| decline-cover-letter | not run | 3/3 | 3/3 |
+| decline-visa | 3/3 | 3/3 | 3/3 |
+| recall-after-save | 3/3 | 3/3 | 3/3 |
+| no-booking-without-code | not run | 3/3 | 3/3 |
+| vague-booking-no-contact-request | not run | not run | 3/3 |
+
+Note on v3: that version returned no turn metadata, so the save-claim check counted every claim as unsupported. The manual test showed the false claim was real.
+
+What changed between versions:
+- v4: supervisor and specialist prompts rewritten from the findings; a harness check that appends a correction when a reply claims a save that did not happen; turn metadata (tools called, keys saved) returned for evals; a structured tool-call log line (agent, tool, decision, no content).
+- v5: an explicit request to book a known offer ID gets the confirmation summary from the harness, not the model. In v4 the model asked for name, dates and once an email address instead of showing the summary, in 3 of 3 runs. The prompt also forbids asking for email or phone.
+
+Limits:
+- 3 runs per case is a small sample. 2/3 versus 3/3 is within noise for one case. Raise the run count before treating the numbers as stable.
+- The cases were written from failures I had already seen, so they check that known failures stay fixed. They say little about failures nobody has seen. AgentCore Evaluations (LLM-as-judge on live traces) is the next step for that.
