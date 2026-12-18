@@ -56,3 +56,4 @@ assumptions that must be confirmed in a lab account before they appear in any ar
 | 0010 | Scope enforcement in layers |
 | 0011 | Swarm with one supervisor, and the shell view |
 | 0012 | Mocked suppliers and failure injection |
+| 0013 | Secrets and credentials handling |

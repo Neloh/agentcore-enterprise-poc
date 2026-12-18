@@ -9,3 +9,13 @@ live-smoke.json
 mcp.json
 agent.json
 .DS_Store
+.env
+.env.*
+*.pem
+*.key
+*.tfvars
+kubeconfig*
+**/secrets*.yaml
+!**/secrets*.example.yaml
+.aws/
+credentials

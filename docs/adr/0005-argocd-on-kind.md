@@ -15,7 +15,7 @@ Kubernetes resources. AgentCore runtimes are not Kubernetes resources.
 Option 3, on a local kind cluster.
 - `deploy/gitops/apps/` holds Kubernetes manifests for the chat UI, OpenTelemetry collector, Jaeger, Prometheus and Grafana.
 - `deploy/gitops/releases/live.yaml` holds the desired runtime version per endpoint (`staging`, `live`).
-- A PostSync Job runs `deploy/agentcore.py promote` for whatever `live.yaml` says, using AWS credentials supplied to the cluster as a Secret that the user creates locally.
+- A PostSync Job runs `deploy/agentcore.py promote` for whatever `live.yaml` says, using short-lived AWS credentials delivered as described in ADR 0013. No credentials are stored in Git or in a hand-made Kubernetes Secret.
 - Rollback is a `git revert` of the release manifest commit. v1's direct `rollback` command stays as the emergency path.
 
 ## Consequences
