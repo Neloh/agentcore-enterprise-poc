@@ -20,6 +20,7 @@ class RolePolicyHook(HookProvider):
         self.max_calls = max_calls
         self._calls = 0
         self.denials: list[tuple[str, str]] = []
+        self.activity: list[dict] | None = None  # optional shared log, used by the local dev UI
 
     def register_hooks(self, registry: HookRegistry, **_: Any) -> None:
         registry.add_callback(BeforeInvocationEvent, self._reset)
@@ -44,6 +45,8 @@ class RolePolicyHook(HookProvider):
         name = event.tool_use["name"]
         reason = self.decide(name, event.tool_use.get("input") or {})
         self._calls += 1
+        if self.activity is not None:
+            self.activity.append({"agent": self.role, "tool": name, "allowed": reason is None, "reason": reason or ""})
         if reason:
             logger.warning("tool denied role=%s tool=%s reason=%s", self.role, name, reason)
             self.denials.append((name, reason))

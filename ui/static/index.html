@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wayfarer (local)</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <div class="brand">Wayfarer <span class="tag">local, offline, stub model</span></div>
+    <label>Signed in as
+      <select id="user"></select>
+    </label>
+  </header>
+  <main>
+    <section class="chat">
+      <div id="log" aria-live="polite"></div>
+      <div class="suggest" id="suggest"></div>
+      <form id="form">
+        <input id="msg" autocomplete="off" maxlength="4000" placeholder="Ask about flights, resorts or a booking">
+        <button type="submit">Send</button>
+      </form>
+    </section>
+    <aside>
+      <h2>Agent activity</h2>
+      <p class="hint">Tool calls in the last turn. Red means the policy blocked it.</p>
+      <ul id="activity"></ul>
+      <h2>What I remember about you</h2>
+      <ul id="memory"></ul>
+      <button id="forget" class="danger">Forget me</button>
+      <h2>Shared workspace notes</h2>
+      <pre id="notes"></pre>
+      <h2>Sandbox</h2>
+      <button id="pay">Simulate payment received</button>
+      <p class="hint">Stands in for the payment provider telling us a checkout was paid. Not part of the real app.</p>
+    </aside>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

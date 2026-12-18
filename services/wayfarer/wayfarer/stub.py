@@ -66,6 +66,29 @@ def _result_text(result: dict) -> str:
     return " ".join(parts)
 
 
+def _readable(body: str) -> str:
+    """Turn JSON tool output into plain lines so the local UI is readable. Stub only."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return body
+    if isinstance(data, list) and data and all(isinstance(d, dict) for d in data):
+        lines = []
+        for d in data:
+            if "price" in d:
+                lines.append(f"{d.get('id')}: {d.get('title')}, {d.get('price'):.2f} {d.get('currency', '')}. {d.get('cancellation', '')}")
+            elif "source" in d:
+                lines.append(f"{d.get('title')}: {d.get('text')} (source: {d.get('source')})")
+            else:
+                lines.append(", ".join(f"{k}: {v}" for k, v in d.items()))
+        return "\n".join(lines)
+    if isinstance(data, list) and not data:
+        return "No matching results."
+    if isinstance(data, dict):
+        return "\n".join(f"{k.replace('_', ' ')}: {v}" for k, v in data.items()) or "Nothing saved yet."
+    return body
+
+
 class RuleStub(Model):
     def __init__(self, rules: list[Rule], default: str):
         self.rules = rules
@@ -88,7 +111,7 @@ class RuleStub(Model):
         result = _pending_result(messages)
         if result is not None:
             body = _result_text(result)
-            events = _text(f"I could not do that: {body}" if result.get("status") == "error" else body)
+            events = _text(f"I could not do that: {body}" if result.get("status") == "error" else _readable(body))
         else:
             text = last_user_text(messages)
             self.seen.append(text)

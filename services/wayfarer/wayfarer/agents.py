@@ -40,6 +40,7 @@ class Deps:
     supplier: MockSupplier
     outbox: list[dict] = field(default_factory=list)  # support handoffs; Slack MCP in a later phase
     knowledge: KnowledgeGraph | None = None
+    activity: list[dict] | None = None  # tool-call log for the local dev UI; None in production
 
 
 @dataclass
@@ -333,6 +334,7 @@ DESCRIPTIONS = {
 
 def build_specialist(role: str, ctx: Ctx, model: Model) -> tuple[Agent, RolePolicyHook]:
     hook = RolePolicyHook(role, ctx.gate)
+    hook.activity = ctx.deps.activity
     agent = Agent(
         name=f"{role}_agent",
         model=model,
@@ -365,6 +367,7 @@ def build_supervisor(ctx: Ctx, model_factory: Callable[[str], Model]) -> tuple[A
 
         delegates.append(make())
     sup_hook = RolePolicyHook("supervisor", ctx.gate)
+    sup_hook.activity = ctx.deps.activity
     hooks["supervisor"] = sup_hook
     model = model_factory("supervisor")
     agent = Agent(
