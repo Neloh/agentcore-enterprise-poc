@@ -3,7 +3,9 @@
     .venv/bin/python ui/dev_server.py            # then open http://127.0.0.1:8765
 
 Security (local dev):
-- Binds to 127.0.0.1 only and refuses any other bind address.
+- Binds to 127.0.0.1. The only other allowed bind is 0.0.0.0 inside the kind cluster pod, and only when
+  WAYFARER_UI_IN_CLUSTER=true is set. There the Service is ClusterIP, nothing is published, and the
+  browser reaches it through `kubectl port-forward --address 127.0.0.1`.
 - Rejects requests whose Host header is not this loopback address (blocks DNS rebinding).
 - POST endpoints require Content-Type: application/json, so another website cannot submit a form to them.
 - The "sign in as" picker is a local stand-in for Cognito. It exists only in this dev server.
@@ -32,8 +34,11 @@ from wayfarer.memory import InMemoryMemoryStore  # noqa: E402
 from wayfarer.suppliers import MockSupplier  # noqa: E402
 from wayfarer.workspace import Workspace  # noqa: E402
 
-HOST = "127.0.0.1"
+import telemetry  # noqa: E402  (ui/telemetry.py)
+
+HOST = os.environ.get("WAYFARER_UI_BIND", "127.0.0.1")
 PORT = int(os.environ.get("WAYFARER_UI_PORT", "8765"))
+IN_CLUSTER = os.environ.get("WAYFARER_UI_IN_CLUSTER") == "true"
 STATIC = Path(__file__).resolve().parent / "static"
 USERS = {"alice": "Alice (test user)", "bob": "Bob (test user)"}
 MAX_BODY = 16384
@@ -123,14 +128,25 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(400, {"error": "bad session"})
             else:
                 return self._json(404, {"error": "not found"})
-            result = _entry.handle(payload, {USER_HEADER: actor}, derive_runtime_session_id(actor, session))
-            result["activity"] = _activity[start:]
-        return self._json(int(result.get("status", 200)), result)
+            with telemetry.request_span(path, payload["correlation_id"] if "correlation_id" in payload else "") as span:
+                result = _entry.handle(payload, {USER_HEADER: actor}, derive_runtime_session_id(actor, session))
+                result["activity"] = _activity[start:]
+                status = int(result.get("status", 200))
+                telemetry.record(span, path, status, result["activity"])
+        return self._json(status, result)
+
+
+def check_bind(host: str, in_cluster: bool) -> None:
+    if host == "127.0.0.1":
+        return
+    if host == "0.0.0.0" and in_cluster:
+        return
+    raise SystemExit("Binds to 127.0.0.1 only. 0.0.0.0 is allowed only in the cluster pod (WAYFARER_UI_IN_CLUSTER=true).")
 
 
 def main() -> None:
-    if HOST != "127.0.0.1":  # pragma: no cover
-        raise SystemExit("This dev server only binds to 127.0.0.1.")
+    check_bind(HOST, IN_CLUSTER)
+    telemetry.setup()
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"Wayfarer local UI (offline, stub model): http://{HOST}:{PORT}")
     httpd.serve_forever()

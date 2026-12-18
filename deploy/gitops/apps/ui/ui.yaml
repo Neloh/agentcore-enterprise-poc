@@ -1,0 +1,37 @@
+# The image is built locally and loaded into kind (scripts/build_ui_image.sh), so it is never pulled.
+# Change the tag here to roll out a new build; git revert to roll back.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: wayfarer-ui, labels: { app: wayfarer-ui } }
+spec:
+  replicas: 1   # in-process memory and sessions: one replica only (this is the offline demo)
+  selector: { matchLabels: { app: wayfarer-ui } }
+  template:
+    metadata: { labels: { app: wayfarer-ui } }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 1000 }
+      containers:
+        - name: ui
+          image: wayfarer-ui:0.1.0
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8765 }]
+          env:
+            - { name: WAYFARER_UI_BIND, value: "0.0.0.0" }   # pod-internal; Service is ClusterIP, nothing published
+            - { name: WAYFARER_UI_IN_CLUSTER, value: "true" }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.wayfarer-observability.svc:4318" }
+            - { name: OTEL_SERVICE_NAME, value: wayfarer-ui }
+            - { name: OTEL_SEMCONV_STABILITY_OPT_IN, value: "gen_ai_unredacted_attributes=" }  # redact message content on spans
+            - { name: TMPDIR, value: /tmp }
+          readinessProbe: { tcpSocket: { port: 8765 }, periodSeconds: 5 }
+          resources: { requests: { cpu: 50m, memory: 160Mi }, limits: { memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: wayfarer-ui }
+spec:
+  type: ClusterIP
+  selector: { app: wayfarer-ui }
+  ports: [{ name: http, port: 8765 }]

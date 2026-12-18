@@ -79,3 +79,12 @@ def test_unknown_user_rejected_and_chat_works(server):
 def test_ui_never_uses_innerhtml():
     js = (Path(__file__).resolve().parents[1] / "ui" / "static" / "app.js").read_text()
     assert "innerHTML" not in js.replace("never innerHTML", "")
+
+
+def test_bind_guard(server):
+    ds, _ = server
+    ds.check_bind("127.0.0.1", False)
+    ds.check_bind("0.0.0.0", True)
+    for host, flag in (("0.0.0.0", False), ("192.168.1.5", True), ("::", True)):
+        with pytest.raises(SystemExit):
+            ds.check_bind(host, flag)
