@@ -45,3 +45,9 @@ Not done yet:
 - The images are pulled from public registries by tag. Pinning by digest would make the cluster reproducible.
 - The observability stack is running but receives no telemetry yet. The agent's OpenTelemetry export to the collector is the next step.
 - The chat UI is not deployed to the cluster. Its dev server deliberately binds only to 127.0.0.1, and a container version needs its own review of the bind and the auth.
+
+## Lab finding: sessions stay on their version
+After the `staging` endpoint moved from version 2 to version 3, requests with an existing runtime session ID still ran version 2 code. Only a new session reached version 3. So "rollback is instant" holds for new sessions only. A session that started on a bad version keeps it until the session ends (idle timeout or explicit stop). Consequences:
+- The bake period must allow for old sessions draining.
+- An emergency rollback may also need to stop affected sessions (`StopRuntimeSession`). Not built yet.
+- v1's article said rollback is a pointer move with no redeploy. That is true, but it needs this qualification.
