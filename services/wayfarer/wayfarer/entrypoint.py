@@ -1,10 +1,14 @@
 """Runtime entrypoint logic (ADR 0014). Framework-free so it can be tested without a server.
 
 Checks before anything runs:
-  1. actor_id in the payload is a valid ID and equals the runtime user ID header.
+  1. actor_id in the payload is a valid ID.
   2. the runtime session ID equals the one derived from the actor and the client session ID.
-Both come from the adapter. They guard against bugs and a tampered payload. They are not
-a defence against a compromised adapter role (see ADR 0014). IAM is the real control.
+  3. if a runtime user ID header is present, it equals actor_id.
+Verified in the lab: AgentCore does NOT forward the runtime user ID header into the container
+(it uses it to issue a workload access token instead), so check 3 only applies to callers that
+send it directly, such as the local UI. In AWS, checks 1 and 2 plus IAM (only the adapter role
+may invoke the runtime) bind a request to a user. They do not defend against a compromised
+adapter role. JWT inbound auth on the runtime would (ADR 0014).
 """
 
 from __future__ import annotations
@@ -64,7 +68,7 @@ class Entrypoint:
             return _error(400, "invalid_actor", "Missing or invalid actor.")
 
         header_user = {k.lower(): v for k, v in (headers or {}).items()}.get(USER_HEADER)
-        if header_user != actor:
+        if header_user is not None and header_user != actor:
             logger.warning("actor mismatch between payload and runtime user header")
             return _error(403, "actor_mismatch", "Caller identity does not match the request.")
 

@@ -29,10 +29,18 @@ def test_chat_works_and_session_is_reused(ep):
     assert len(ep._sessions) == 1
 
 
-def test_actor_must_match_the_runtime_user_header(ep):
+def test_actor_must_match_the_runtime_user_header_when_present(ep):
     assert call(ep, header="mallory")["status"] == 403
-    assert call(ep, header=None)["status"] == 403
     assert call(ep, header="Alice")["status"] == 403
+
+
+def test_missing_user_header_is_allowed_because_agentcore_does_not_forward_it(ep):
+    # Lab finding: the container receives only the session ID and a workload access token.
+    assert "reply" in call(ep, header=None)
+
+
+def test_without_header_the_session_binding_still_rejects_another_users_session(ep):
+    assert call(ep, header=None, rsid=derive_runtime_session_id("bob", "s1"))["status"] == 403
 
 
 def test_header_name_is_case_insensitive(ep):
