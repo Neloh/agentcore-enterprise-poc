@@ -2,7 +2,7 @@
   "runtime_name": "wayfarer_agent",
   "endpoints": {
     "staging": 2,
-    "live": 2
+    "live": 5
   },
   "note": "Desired AgentCore runtime version per endpoint. Change a number and commit to release; git revert to roll back."
 }
