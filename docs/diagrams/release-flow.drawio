@@ -1,0 +1,29 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="rel" name="Release flow">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="800">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="gh" value="GitHub: v2 branch" style="rounded=1;whiteSpace=wrap;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="20" y="120" width="140" height="60" as="geometry"/></mxCell>
+        <mxCell id="cb" value="CodeBuild (ARM64)&#xa;build, tests, offline integ" style="rounded=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1"><mxGeometry x="220" y="120" width="170" height="60" as="geometry"/></mxCell>
+        <mxCell id="ecr" value="ECR: immutable tag" style="rounded=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1"><mxGeometry x="450" y="120" width="150" height="60" as="geometry"/></mxCell>
+        <mxCell id="rel" value="releases/live.yaml&#xa;(desired runtime versions)" style="rounded=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1"><mxGeometry x="660" y="120" width="170" height="60" as="geometry"/></mxCell>
+        <mxCell id="argo" value="ArgoCD (kind): sync" style="rounded=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="660" y="260" width="170" height="60" as="geometry"/></mxCell>
+        <mxCell id="job" value="PostSync Job&#xa;deploy/agentcore.py promote" style="rounded=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="660" y="380" width="170" height="60" as="geometry"/></mxCell>
+        <mxCell id="stg" value="AgentCore endpoint: staging" style="rounded=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="900" y="320" width="190" height="50" as="geometry"/></mxCell>
+        <mxCell id="eval" value="Eval gate: golden, safety, scope" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1"><mxGeometry x="900" y="400" width="190" height="50" as="geometry"/></mxCell>
+        <mxCell id="live" value="AgentCore endpoint: live&#xa;previous version stored" style="rounded=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="900" y="480" width="190" height="60" as="geometry"/></mxCell>
+        <mxCell id="bake" value="Bake on composite alarm&#xa;rollback if it fires" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1"><mxGeometry x="900" y="570" width="190" height="60" as="geometry"/></mxCell>
+        <mxCell id="a1" style="endArrow=classic;" edge="1" parent="1" source="gh" target="cb"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a2" style="endArrow=classic;" edge="1" parent="1" source="cb" target="ecr"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a3" value="commit tag" style="endArrow=classic;" edge="1" parent="1" source="ecr" target="rel"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a4" style="endArrow=classic;" edge="1" parent="1" source="rel" target="argo"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a5" style="endArrow=classic;" edge="1" parent="1" source="argo" target="job"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a6" style="endArrow=classic;" edge="1" parent="1" source="job" target="stg"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a7" style="endArrow=classic;" edge="1" parent="1" source="stg" target="eval"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a8" value="manual approval, then commit live.yaml" style="endArrow=classic;" edge="1" parent="1" source="eval" target="live"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a9" style="endArrow=classic;" edge="1" parent="1" source="live" target="bake"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

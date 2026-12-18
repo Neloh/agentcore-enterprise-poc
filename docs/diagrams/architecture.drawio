@@ -1,0 +1,49 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="arch" name="Architecture">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1000">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="user" value="Browser: chat UI" style="rounded=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="20" y="260" width="130" height="60" as="geometry"/></mxCell>
+        <mxCell id="apigw" value="API Gateway&#xa;JWT auth, throttle, validate" style="rounded=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1"><mxGeometry x="200" y="260" width="150" height="60" as="geometry"/></mxCell>
+        <mxCell id="adapter" value="Adapter (Lambda)&#xa;idempotency, correlation ID" style="rounded=1;whiteSpace=wrap;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1"><mxGeometry x="400" y="260" width="160" height="60" as="geometry"/></mxCell>
+        <mxCell id="ddb" value="DynamoDB&#xa;idempotency records (TTL)" style="shape=cylinder3;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1"><mxGeometry x="420" y="400" width="120" height="80" as="geometry"/></mxCell>
+        <mxCell id="rt" value="AgentCore Runtime: wayfarer_agent (A2A, endpoint: live)" style="swimlane;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;startSize=30;" vertex="1" parent="1"><mxGeometry x="620" y="130" width="420" height="360" as="geometry"/></mxCell>
+        <mxCell id="sup" value="Supervisor&#xa;scope check, final answer" style="rounded=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#82b366;" vertex="1" parent="rt"><mxGeometry x="140" y="45" width="140" height="50" as="geometry"/></mxCell>
+        <mxCell id="prof" value="Profile" style="rounded=1;whiteSpace=wrap;" vertex="1" parent="rt"><mxGeometry x="20" y="130" width="90" height="40" as="geometry"/></mxCell>
+        <mxCell id="srch" value="Search" style="rounded=1;whiteSpace=wrap;" vertex="1" parent="rt"><mxGeometry x="120" y="130" width="90" height="40" as="geometry"/></mxCell>
+        <mxCell id="itin" value="Itinerary" style="rounded=1;whiteSpace=wrap;" vertex="1" parent="rt"><mxGeometry x="220" y="130" width="90" height="40" as="geometry"/></mxCell>
+        <mxCell id="pay" value="Payments" style="rounded=1;whiteSpace=wrap;" vertex="1" parent="rt"><mxGeometry x="320" y="130" width="90" height="40" as="geometry"/></mxCell>
+        <mxCell id="care" value="Care" style="rounded=1;whiteSpace=wrap;" vertex="1" parent="rt"><mxGeometry x="20" y="190" width="90" height="40" as="geometry"/></mxCell>
+        <mxCell id="graph" value="In-memory knowledge graph&#xa;(loaded from /mnt/knowledge)" style="rounded=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="rt"><mxGeometry x="140" y="200" width="180" height="50" as="geometry"/></mxCell>
+        <mxCell id="hook" value="ToolPolicyHook, budget, confirm-before-effect" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="rt"><mxGeometry x="20" y="280" width="390" height="40" as="geometry"/></mxCell>
+        <mxCell id="mem" value="AgentCore Memory&#xa;per-user namespaces" style="rounded=1;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1"><mxGeometry x="1120" y="60" width="150" height="60" as="geometry"/></mxCell>
+        <mxCell id="efs" value="EFS access points&#xa;/mnt/knowledge (ro), /mnt/workspace (rw)" style="shape=cylinder3;whiteSpace=wrap;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1"><mxGeometry x="1120" y="160" width="180" height="90" as="geometry"/></mxCell>
+        <mxCell id="bed" value="Bedrock model + Guardrail" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1"><mxGeometry x="1120" y="290" width="170" height="60" as="geometry"/></mxCell>
+        <mxCell id="gw" value="AgentCore Gateway&#xa;Cedar policy per agent, outbound OAuth" style="rounded=1;whiteSpace=wrap;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1"><mxGeometry x="640" y="560" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="mcp" value="MCP tools runtime&#xa;search, hold, checkout, confirm, effect-key table" style="rounded=1;whiteSpace=wrap;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="900" y="560" width="220" height="60" as="geometry"/></mxCell>
+        <mxCell id="pp" value="Paypoint adapters (sandbox)&#xa;hosted checkout, token only" style="rounded=1;whiteSpace=wrap;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1"><mxGeometry x="1180" y="480" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="slack" value="Slack (support channel)" style="rounded=1;whiteSpace=wrap;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="640" y="680" width="200" height="50" as="geometry"/></mxCell>
+        <mxCell id="otel" value="OpenTelemetry collector" style="rounded=1;whiteSpace=wrap;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="20" y="560" width="170" height="50" as="geometry"/></mxCell>
+        <mxCell id="jaeger" value="Jaeger (traces)" style="rounded=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="20" y="660" width="130" height="40" as="geometry"/></mxCell>
+        <mxCell id="prom" value="Prometheus + Grafana (metrics)" style="rounded=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="170" y="660" width="170" height="40" as="geometry"/></mxCell>
+        <mxCell id="cw" value="CloudWatch / X-Ray&#xa;AgentCore Evaluations" style="rounded=1;whiteSpace=wrap;" vertex="1" parent="1"><mxGeometry x="360" y="660" width="170" height="50" as="geometry"/></mxCell>
+        <mxCell id="e1" style="endArrow=classic;" edge="1" parent="1" source="user" target="apigw"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" style="endArrow=classic;" edge="1" parent="1" source="apigw" target="adapter"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" style="endArrow=classic;startArrow=classic;" edge="1" parent="1" source="adapter" target="ddb"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="InvokeAgentRuntime (SigV4)" style="endArrow=classic;" edge="1" parent="1" source="adapter" target="rt"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" style="endArrow=classic;" edge="1" parent="1" source="rt" target="mem"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" style="endArrow=classic;" edge="1" parent="1" source="rt" target="efs"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" style="endArrow=classic;" edge="1" parent="1" source="rt" target="bed"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" value="MCP, SigV4" style="endArrow=classic;" edge="1" parent="1" source="rt" target="gw"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e9" style="endArrow=classic;" edge="1" parent="1" source="gw" target="mcp"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" style="endArrow=classic;" edge="1" parent="1" source="mcp" target="pp"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" style="endArrow=classic;" edge="1" parent="1" source="gw" target="slack"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12" value="OTLP" style="endArrow=classic;dashed=1;" edge="1" parent="1" source="rt" target="otel"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e13" style="endArrow=classic;dashed=1;" edge="1" parent="1" source="otel" target="jaeger"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e14" style="endArrow=classic;dashed=1;" edge="1" parent="1" source="otel" target="prom"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e15" style="endArrow=classic;dashed=1;" edge="1" parent="1" source="otel" target="cw"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
